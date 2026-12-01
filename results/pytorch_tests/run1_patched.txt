@@ -1,0 +1,5 @@
+# Trimmed log: FAILED lines and the final summary only.
+FAILED [0.0310s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method___call___mutation_code
+FAILED [0.0232s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method_forward_mutation_code
+FAILED [0.0292s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method_helper_mutation_code
+3 failed, 3443 passed, 10 skipped, 31 xfailed, 127 subtests passed in 97.28s (0:01:37)

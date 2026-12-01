@@ -1,0 +1,212 @@
+{"torch": "2.15.0", "torch_git": "d0f2af8b66b20da4baa50644c0cd3f887a2eae2e", "python": "3.13.15", "platform": "Darwin arm64", "guards_method_descriptors": false, "guards_getset_member_descriptors": false, "guards_wrapper_descriptors": false}
+case                                      closure       arg           mutated_cell  global        default_arg   attr          container   
+------------------------------------------------------------------------------------------------------------------------------------------
+method_descriptor.call.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.call.Tensor.dunder      STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.call.Tensor.unary       STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.call.Tensor.int         STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.call.str                gb            gb            gb            gb            gb            gb            gb          
+method_descriptor.call.list               gb            gb            gb            gb            gb            gb            gb          
+method_descriptor.name.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.is.Tensor               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.eq.Tensor               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.hash.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.dict_key.Tensor         STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method_descriptor.repr.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+wrapper_descriptor.call                   gb            gb            gb            gb            gb            gb            gb          
+wrapper_descriptor.call.float             gb            gb            gb            gb            gb            gb            gb          
+wrapper_descriptor.name                   rt            rt            rt            rt            rt            rt            rt          
+wrapper_descriptor.is                     STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+wrapper_descriptor.eq                     STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+wrapper_descriptor.hash                   STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+wrapper_descriptor.dict_key               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+wrapper_descriptor.repr                   STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+classmethod_descriptor.name               rt            rt            rt            rt            rt            rt            rt          
+classmethod_descriptor.is                 STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+classmethod_descriptor.eq                 STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+classmethod_descriptor.hash               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+classmethod_descriptor.dict_key           ok            ok            ok            ok            ok            ok            ok          
+classmethod_descriptor.repr               gb            gb            gb            gb            gb            gb            gb          
+method-wrapper.call.getset                STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method-wrapper.call.member                STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+method-wrapper.call.bound                 gb            gb            gb            gb            gb            gb            gb          
+method-wrapper.name                       STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.get.Tensor              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.get.Tensor.tensor       STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.get_owner.Tensor        rt            rt            rt            rt            rt            rt            rt          
+getset_descriptor.getattr_by_name         STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.qualname                rt            rt            rt            rt            rt            rt            rt          
+getset_descriptor.objclass                STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.doc                     rt            rt            rt            rt            rt            rt            rt          
+getset_descriptor.id                      ok            ok            ok            ok            ok            ok            ok          
+getset_descriptor.name.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.is.Tensor               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.eq.Tensor               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.hash.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.dict_key.Tensor         STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.repr.Tensor             STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.get.function            STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.name.function           STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+getset_descriptor.get.dtype               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.get.slots               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.getattr_by_name.config  STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.get.config              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.set.slots               err           err           err           err           err           err           err         
+member_descriptor.get.C-struct            STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.name.slots              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.is.slots                STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.eq.slots                gb            gb            gb            gb            gb            gb            gb          
+member_descriptor.hash.slots              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.dict_key.slots          STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+member_descriptor.repr.slots              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+property.get                              ok            ok            ok            ok            ok            ok            ok          
+property.fget_name                        ok            ok            ok            ok            ok            ok            ok          
+property.is                               STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+staticmethod.func_call                    ok            ok            ok            ok            ok            ok            ok          
+staticmethod.get_call                     gb            gb            gb            gb            gb            gb            gb          
+classmethod.get_call                      gb            gb            gb            gb            gb            gb            gb          
+tuplegetter.get                           gb            gb            gb            gb            gb            gb            gb          
+tuplegetter.is                            STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+user_object.is                            STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+user_object.attr                          ok            ok            ok            ok            ok            ok            ok          
+builtin_function.call.torch               ok            ok            ok            ok            ok            ok            ok          
+builtin_function.call.operator            ok            ok            ok            ok            ok            ok            ok          
+builtin_function.call.math                ok            ok            ok            ok            ok            ok            ok          
+builtin_function.call.builtins            ok            ok            ok            ok            ok            ok            ok          
+python_function.call                      ok            ok            ok            ok            ok            ok            ok          
+python_function.name                      ok            ok            ok            ok            ok            ok            ok          
+bound_method.call.Tensor                  gb            gb            gb            gb            gb            gb            gb          
+bound_method.call.MethodType              STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+partial.call.torch                        ok            ok            ok            ok            ok            ok            ok          
+partial.call.descriptor                   STALE         STALE         STALE         STALE         STALE         STALE         STALE       
+operator_object.call.attrgetter           gb            gb            gb            gb            gb            gb            gb          
+operator_object.call.itemgetter           gb            gb            gb            gb            gb            gb            gb          
+operator_object.call.methodcaller         gb            gb            gb            gb            gb            gb            gb          
+nested_closure.call                       ok            ok            ok            ok            ok            ok            ok          
+{
+ "runs": 574,
+ "cases": 82,
+ "by_verdict": {
+  "STALE": 336,
+  "GRAPH_BREAK": 98,
+  "RUNTIME": 35,
+  "RECOMPILED": 98,
+  "ERROR": 7
+ },
+ "stale_cases": [
+  "bound_method.call.MethodType",
+  "classmethod_descriptor.eq",
+  "classmethod_descriptor.hash",
+  "classmethod_descriptor.is",
+  "getset_descriptor.dict_key.Tensor",
+  "getset_descriptor.eq.Tensor",
+  "getset_descriptor.get.Tensor",
+  "getset_descriptor.get.Tensor.tensor",
+  "getset_descriptor.get.dtype",
+  "getset_descriptor.get.function",
+  "getset_descriptor.getattr_by_name",
+  "getset_descriptor.hash.Tensor",
+  "getset_descriptor.is.Tensor",
+  "getset_descriptor.name.Tensor",
+  "getset_descriptor.name.function",
+  "getset_descriptor.objclass",
+  "getset_descriptor.repr.Tensor",
+  "member_descriptor.dict_key.slots",
+  "member_descriptor.get.C-struct",
+  "member_descriptor.get.config",
+  "member_descriptor.get.slots",
+  "member_descriptor.getattr_by_name.config",
+  "member_descriptor.hash.slots",
+  "member_descriptor.is.slots",
+  "member_descriptor.name.slots",
+  "member_descriptor.repr.slots",
+  "method-wrapper.call.getset",
+  "method-wrapper.call.member",
+  "method-wrapper.name",
+  "method_descriptor.call.Tensor",
+  "method_descriptor.call.Tensor.dunder",
+  "method_descriptor.call.Tensor.int",
+  "method_descriptor.call.Tensor.unary",
+  "method_descriptor.dict_key.Tensor",
+  "method_descriptor.eq.Tensor",
+  "method_descriptor.hash.Tensor",
+  "method_descriptor.is.Tensor",
+  "method_descriptor.name.Tensor",
+  "method_descriptor.repr.Tensor",
+  "partial.call.descriptor",
+  "property.is",
+  "tuplegetter.is",
+  "user_object.is",
+  "wrapper_descriptor.dict_key",
+  "wrapper_descriptor.eq",
+  "wrapper_descriptor.hash",
+  "wrapper_descriptor.is",
+  "wrapper_descriptor.repr"
+ ],
+ "stale_cases_with_known_cause": {
+  "method_descriptor.call.Tensor.dunder": "pytorch/pytorch#197811",
+  "property.is": "identity across sources: pytorch/pytorch#196173",
+  "tuplegetter.is": "identity across sources: pytorch/pytorch#196173",
+  "user_object.is": "identity across sources: pytorch/pytorch#196173"
+ },
+ "stale_cases_unexplained": [
+  "bound_method.call.MethodType",
+  "classmethod_descriptor.eq",
+  "classmethod_descriptor.hash",
+  "classmethod_descriptor.is",
+  "getset_descriptor.dict_key.Tensor",
+  "getset_descriptor.eq.Tensor",
+  "getset_descriptor.get.Tensor",
+  "getset_descriptor.get.Tensor.tensor",
+  "getset_descriptor.get.dtype",
+  "getset_descriptor.get.function",
+  "getset_descriptor.getattr_by_name",
+  "getset_descriptor.hash.Tensor",
+  "getset_descriptor.is.Tensor",
+  "getset_descriptor.name.Tensor",
+  "getset_descriptor.name.function",
+  "getset_descriptor.objclass",
+  "getset_descriptor.repr.Tensor",
+  "member_descriptor.dict_key.slots",
+  "member_descriptor.get.C-struct",
+  "member_descriptor.get.config",
+  "member_descriptor.get.slots",
+  "member_descriptor.getattr_by_name.config",
+  "member_descriptor.hash.slots",
+  "member_descriptor.is.slots",
+  "member_descriptor.name.slots",
+  "member_descriptor.repr.slots",
+  "method-wrapper.call.getset",
+  "method-wrapper.call.member",
+  "method-wrapper.name",
+  "method_descriptor.call.Tensor",
+  "method_descriptor.call.Tensor.int",
+  "method_descriptor.call.Tensor.unary",
+  "method_descriptor.dict_key.Tensor",
+  "method_descriptor.eq.Tensor",
+  "method_descriptor.hash.Tensor",
+  "method_descriptor.is.Tensor",
+  "method_descriptor.name.Tensor",
+  "method_descriptor.repr.Tensor",
+  "partial.call.descriptor",
+  "wrapper_descriptor.dict_key",
+  "wrapper_descriptor.eq",
+  "wrapper_descriptor.hash",
+  "wrapper_descriptor.is",
+  "wrapper_descriptor.repr"
+ ],
+ "stale_runs_by_kind": {
+  "method_descriptor": 70,
+  "wrapper_descriptor": 35,
+  "classmethod_descriptor": 21,
+  "method-wrapper": 21,
+  "getset_descriptor": 91,
+  "member_descriptor": 63,
+  "property": 7,
+  "tuplegetter": 7,
+  "user_object": 7,
+  "bound_method": 7,
+  "partial": 7
+ },
+ "cases_with_channel_dependent_staleness": []
+}

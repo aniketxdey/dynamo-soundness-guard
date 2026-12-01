@@ -1,0 +1,150 @@
+diff --git a/test/dynamo/test_functions.py b/test/dynamo/test_functions.py
+index e8d4006..f32262a 100644
+--- a/test/dynamo/test_functions.py
++++ b/test/dynamo/test_functions.py
+@@ -7095,6 +7095,90 @@ class GraphModule(torch.nn.Module):
+             self.assertEqual(opt_fn(x, wrapper), fn(x, wrapper))
+         self.assertEqual(counter.frame_count, 2)
+ 
++    @parametrize("use", ("name", "get", "is", "eq", "hash", "dict_key", "repr"))
++    def test_getset_descriptor_guard(self, use):
++        shape = torch.Tensor.shape
++        uses = {
++            "name": lambda d: d.__name__,
++            "get": lambda d: d.__get__(torch.ones(2, 3)),
++            "is": lambda d: d is shape,
++            "eq": lambda d: d == shape,
++            "hash": lambda d: hash(d) == hash(shape),
++            "dict_key": lambda d: {shape: 1, torch.Tensor.ndim: 2}[d],
++            "repr": repr,
++        }
++
++        def fn(x, descriptor):
++            return x + 1, uses[use](descriptor)
++
++        x = torch.randn(2, 3)
++        counter = torch._dynamo.testing.CompileCounter()
++        opt_fn = torch.compile(fn, backend=counter, fullgraph=True)
++        for descriptor in (torch.Tensor.shape, torch.Tensor.ndim) * 2:
++            self.assertEqual(opt_fn(x, descriptor), fn(x, descriptor))
++        self.assertEqual(counter.frame_count, 2)
++
++    @parametrize("use", ("name", "get", "getattr_by_name", "is"))
++    def test_member_descriptor_guard(self, use):
++        class Holder:
++            __slots__ = ("first", "second")
++
++        holder = Holder()
++        holder.first, holder.second = 3, 7
++        uses = {
++            "name": lambda d: d.__name__,
++            "get": lambda d: d.__get__(holder),
++            "getattr_by_name": lambda d: getattr(holder, d.__name__),
++            "is": lambda d: d is Holder.first,
++        }
++
++        def fn(x, descriptor):
++            return x + 1, uses[use](descriptor)
++
++        x = torch.randn(2, 3)
++        counter = torch._dynamo.testing.CompileCounter()
++        opt_fn = torch.compile(fn, backend=counter, fullgraph=True)
++        for descriptor in (Holder.first, Holder.second) * 2:
++            self.assertEqual(opt_fn(x, descriptor), fn(x, descriptor))
++        self.assertEqual(counter.frame_count, 2)
++
++    @parametrize("use", ("is", "hash", "dict_key", "repr"))
++    def test_wrapper_descriptor_guard(self, use):
++        add = int.__add__
++        uses = {
++            "is": lambda d: d is add,
++            "hash": lambda d: hash(d) == hash(add),
++            "dict_key": lambda d: {add: 1, int.__mul__: 2}[d],
++            "repr": repr,
++        }
++
++        def fn(x, descriptor):
++            return x + 1, uses[use](descriptor)
++
++        x = torch.randn(2, 3)
++        counter = torch._dynamo.testing.CompileCounter()
++        opt_fn = torch.compile(fn, backend=counter, fullgraph=True)
++        for descriptor in (int.__add__, int.__mul__) * 2:
++            self.assertEqual(opt_fn(x, descriptor), fn(x, descriptor))
++        self.assertEqual(counter.frame_count, 2)
++
++    def test_closure_tensor_method_descriptor_guard(self):
++        # https://github.com/pytorch/pytorch/issues/197811
++        def make(op):
++            def fn(x, y):
++                return op(x, y)
++
++            return fn
++
++        x, y = torch.tensor(6.0), torch.tensor(3.0)
++        counter = torch._dynamo.testing.CompileCounter()
++        add = torch.compile(make(torch.Tensor.__add__), backend=counter, fullgraph=True)
++        mul = torch.compile(make(torch.Tensor.__mul__), backend=counter, fullgraph=True)
++        self.assertEqual(add(x, y), x + y)
++        self.assertEqual(mul(x, y), x * y)
++        self.assertEqual(add(x, y), x + y)
++        self.assertEqual(counter.frame_count, 2)
++
+     def test_unbound_method_descriptor_call(self):
+         # list.count read off the type inside the frame is a method_descriptor;
+         # calling it runs the C method even when the receiver's class overrides
+diff --git a/torch/_dynamo/variables/builder.py b/torch/_dynamo/variables/builder.py
+index 44cb6d2..46a438c 100644
+--- a/torch/_dynamo/variables/builder.py
++++ b/torch/_dynamo/variables/builder.py
+@@ -2379,16 +2379,17 @@ class VariableBuilder:
+             source = normalize_descriptor_source(self.tx, self.get_source(), value)
+             install_guard(source.make_guard(GuardBuilder.BUILTIN_MATCH))
+             return ClassMethodDescriptorVariable(value, source=source)
+-        elif isinstance(value, types.GetSetDescriptorType):
+-            # GetSet descriptors are C functions attached to an attribute lookup
+-            # using PyGetSetDef. Python, on attribute lookup, can decide to
+-            # create a new object on the fly, and therefore the `id` of the
+-            # descriptors is not guaranteed to be same for different attribute
+-            # accesses. Since these are unlikely to change during the program
+-            # execution, we can skip guarding on them.
+-            return GetSetDescriptorVariable(value)
+-        elif isinstance(value, types.MemberDescriptorType):
+-            return MemberDescriptorVariable(value)
++        elif isinstance(
++            value, (types.GetSetDescriptorType, types.MemberDescriptorType)
++        ):
++            # A descriptor lives in its owner's type dict, so lookups return the
++            # same object. Tracing constant-folds its name, identity and the
++            # field it reads, so a sourced descriptor needs an identity guard.
++            if not is_constant_source(self.source):
++                self.install_guards(GuardBuilder.ID_MATCH)
++            if isinstance(value, types.GetSetDescriptorType):
++                return GetSetDescriptorVariable(value, source=self.source)
++            return MemberDescriptorVariable(value, source=self.source)
+         elif type(value) is property:
+             self.install_guards(GuardBuilder.TYPE_MATCH)
+             result = PropertyVariable(value, source=self.source)
+diff --git a/torch/_dynamo/variables/functions.py b/torch/_dynamo/variables/functions.py
+index bcf6592..42a9f88 100644
+--- a/torch/_dynamo/variables/functions.py
++++ b/torch/_dynamo/variables/functions.py
+@@ -2928,10 +2928,14 @@ class SkipFunctionVariable(VariableTracker):
+                 value.__self__, types.ModuleType
+             ):
+                 install_guard(source.make_guard(GuardBuilder.BUILTIN_MATCH))
+-        elif not is_wrapper_or_member_descriptor(value):
+-            # These descriptors are not guaranteed to return the same object on
+-            # attribute lookup. They are unlikely to be changed, so we can skip
+-            # guarding them.
++        elif isinstance(value, types.MethodWrapperType):
++            # A method-wrapper is created fresh on every attribute lookup.
++            pass
++        elif is_wrapper_or_member_descriptor(value):
++            # A descriptor lives in its owner's type dict, so lookups return the
++            # same object, and tracing constant-folds its identity.
++            install_guard(source.make_guard(GuardBuilder.ID_MATCH))
++        else:
+             install_guard(source.make_guard(GuardBuilder.CLOSURE_MATCH))
+         return cls(value, source=source)
+ 

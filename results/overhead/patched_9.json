@@ -1,0 +1,39 @@
+{
+ "env": {
+  "torch": "2.16.0.dev20261128",
+  "torch_git": "ddee8aabc7a198636608327b97471dc6f767120c",
+  "python": "3.13.15",
+  "platform": "Darwin arm64",
+  "guards_method_descriptors": true,
+  "guards_getset_member_descriptors": true,
+  "guards_wrapper_descriptors": true
+ },
+ "repeats": 15,
+ "inner": 20000,
+ "rows": [
+  {
+   "workload": "descriptor_arg",
+   "guard_check_ns": 255.3375,
+   "compiled_call_ns": 3784.56045,
+   "eager_call_ns": 1374.00205,
+   "guard_lines": 15,
+   "id_match_guards": 1
+  },
+  {
+   "workload": "member_get",
+   "guard_check_ns": 295.86045,
+   "compiled_call_ns": 3765.91875,
+   "eager_call_ns": 1234.49585,
+   "guard_lines": 20,
+   "id_match_guards": 1
+  },
+  {
+   "workload": "mlp_control",
+   "guard_check_ns": 1273.19375,
+   "compiled_call_ns": 17117.94165,
+   "eager_call_ns": 15191.9875,
+   "guard_lines": 169,
+   "id_match_guards": 11
+  }
+ ]
+}

@@ -1,0 +1,352 @@
+% CS59 final project report. Build: tectonic report.tex  (or pdflatex twice)
+% Replace \repourl with the public repository link before submitting.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{underscore}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\repourl}{the accompanying repository}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\gh}[1]{\href{https://github.com/pytorch/pytorch/issues/#1}{\##1}}
+\newcommand{\ghpr}[1]{\href{https://github.com/pytorch/pytorch/pull/#1}{\##1}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!30},
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  language=Python,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{black!55},
+  stringstyle=\color{red!50!black},
+  showstringspaces=false,
+}
+\setlist{itemsep=2pt,topsep=4pt}
+\sloppy
+
+\title{Missing Guards in \code{torch.compile}:\\Differential Testing of Guard Soundness in TorchDynamo}
+\author{Mithun Mahesh \and Aniket Dey\\[4pt]\small COSC 59, Dartmouth College, Fall 2026 \quad Instructor: Prof.\ Sergey Bratus}
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+TorchDynamo, the frontend of \code{torch.compile}, caches one compiled graph per Python code object and decides whether a cached graph may be reused by evaluating \emph{guards}: runtime checks attached to the values the trace depended on. Two closures produced by the same factory share a code object and therefore a cache, so guards are the only thing that tells their captured environments apart. We set out to study how Dynamo guards closures, starting from PyTorch issue \gh{197811}, in which two closures capturing \code{Tensor.\_\_add\_\_} and \code{Tensor.\_\_mul\_\_} silently return the same answer. We found that the bug is not specific to closures, that it was already fixed on PyTorch main but still ships in the newest release (2.15.0), and that a family of related objects is still unguarded on main. We built \textbf{guardcheck}, a differential tester that compiles a small function, feeds it two values that should not share a cache entry through seven delivery channels, compares every result with eager execution, and reports which guard decided each reuse or recompile. Across 82 cases and 574 runs per build it finds stale results in 48 cases on 2.15.0, 27 on the current nightly and 3 with our fix. The ones on nightly are getset, member and wrapper descriptors, including one regression introduced after 2.15.0. We traced them to two places in Dynamo that skip guards on the premise that descriptor identity is unstable, measured that premise false for all 5,915 descriptor objects in a running process, and wrote a fix of 13 lines of code with 16 regression tests. The fix leaves PyTorch's own dynamo tests passing (3,446 of 3,446 outside one pre-existing order-dependent failure, which we isolated) and adds about 50\,ns to guard evaluation for frames that receive a descriptor. In a model-shaped example, current nightly weights a KL loss term by 1.0 instead of 0.05 without any warning; with the fix it is correct.
+\end{abstract}
+
+\noindent\textbf{Project type.} PL internals and instrumentation: survey the implementation, survey existing tools, add a tool of our own. \textbf{Languages.} Python (Dynamo's frontend, our tool and tests); the C++ guard runtime is read but not changed. \textbf{Team.} Mithun Mahesh and Aniket Dey. \textbf{Generative AI mode.} AI-aided, as proposed: Claude Code was used to navigate PyTorch and to write code, which is marked in every file header; Section~\ref{sec:ai} logs its successes and failures. \textbf{Code.} \repourl; layout and reproduction steps in Appendix~\ref{app:repro}.
+
+\section{Introduction}
+
+A closure is code plus an environment. In CPython, two functions made by one factory,
+\begin{lstlisting}
+def make(op):
+    def fn(x, y):
+        return op(x, y)
+    return fn
+add, mul = make(torch.Tensor.__add__), make(torch.Tensor.__mul__)
+\end{lstlisting}
+share one code object, \code{fn.\_\_code\_\_}, and differ only in the cell that holds \code{op}. TorchDynamo attaches its compile cache to the code object, so \code{torch.compile(add)} and \code{torch.compile(mul)} consult the same cache. When the second call arrives, Dynamo must decide whether the graph traced for \code{add} is valid for \code{mul}. It decides by evaluating the guards recorded during the first trace. If no guard mentions \code{op}, the cached graph is reused and \code{mul(6, 3)} returns 9. That is issue \gh{197811}, our starting point.
+
+Our proposal asked: \emph{for which kinds of captured values does Dynamo pick a guard that is too weak, and how can that be detected mechanically?} We planned to survey the mechanism, write a test suite, build instrumentation that reports reuse versus recompile and the deciding guard, fix one unresolved case, and evaluate.
+
+Research before engineering changed three premises of the proposal (Section~\ref{sec:pivot}): the motivating bug was already fixed on main, it was never closure-specific, and the residual lies in a neighboring family of objects. This report presents:
+\begin{enumerate}
+  \item a survey of how Dynamo intercepts frames, traces bytecode, builds graphs and installs guards, written against a pinned commit (Section~\ref{sec:background}), and of the existing debugging tools (Section~\ref{sec:tools});
+  \item \textbf{guardcheck}, a differential tester for guard soundness with guard attribution and cross-build diffing (Section~\ref{sec:guardcheck});
+  \item a measurement of guard soundness for 17 object kinds on three builds, including a regression on main (Section~\ref{sec:findings});
+  \item a root-cause analysis, a fix chosen between two designs by experiment, and regression tests prepared for upstream (Section~\ref{sec:fix});
+  \item an evaluation of correctness, compilation counts, guard overhead and PyTorch's own test suite (Section~\ref{sec:eval}).
+\end{enumerate}
+
+\section{What changed since the proposal}\label{sec:pivot}
+
+\begin{itemize}
+  \item \textbf{The motivating bug is fixed on main.} Commit \code{fcba91cc} (PR \ghpr{202891}, merged 2026-11-05) installs a \code{BUILTIN\_MATCH} guard on Tensor method descriptors. It cited \gh{202686}, so \gh{197811} stayed open. We confirmed it: on 2.15.0, \code{mul} returns 9 under all three \code{dynamic} settings; on nightly 2.16.0.dev20261128 it returns 18.
+  \item \textbf{It is not a closure bug.} Delivering the same pair as an argument, a rebound \code{nonlocal} cell, a global, a default argument, an object attribute or a tuple element gives the same verdict as a closure cell, for every one of our 82 cases on every build. The failure follows the \emph{kind} of object, not how it reaches the frame. Closure cells holding ordinary functions are guarded correctly.
+  \item \textbf{A residual exists on main.} Raw \code{getset\_descriptor}, \code{member\_descriptor} and \code{wrapper\_descriptor} objects are unguarded on the current nightly.
+\end{itemize}
+The project therefore became: the tool, the residual's fix, and evidence to close \gh{197811}.
+
+\section{Background: how Dynamo compiles and guards}\label{sec:background}
+
+All paths are in the PyTorch repository at nightly commit \code{ddee8aab} (main \code{579ecc58}, 2026-11-28); we checked that the installed wheel's \code{torch/\_dynamo} is byte-identical to that source.
+
+\paragraph{Frame interception.} \code{torch.compile} returns a wrapper built by \code{\_optimize} (\code{torch/\_dynamo/eval\_frame.py:1907}). While it runs, Dynamo's C extension installs a custom frame evaluation function through CPython's PEP~523 hook (\code{torch/csrc/dynamo/eval\_frame.c}). For every Python frame it looks up the \code{ExtraState} stored on the frame's \emph{code object} (\code{extra\_state.cpp}), walks that code object's list of cache entries, and runs each entry's guard tree against the frame's locals. The first entry whose guards pass supplies the compiled code; if none pass, it calls back into Python to compile.
+
+\paragraph{Symbolic execution.} \code{ConvertFrameAssert} (\code{convert\_frame.py:633}) and \code{\_compile} (\code{:1723}) hand the frame to \code{InstructionTranslator} (\code{symbolic\_convert.py:5756}), which interprets the bytecode instruction by instruction over a stack of \code{VariableTracker} objects instead of real values. \code{LOAD\_FAST}, \code{LOAD\_DEREF} (\code{:2441}) and \code{LOAD\_GLOBAL} (\code{:2611}) wrap the real value in a tracker built by \code{VariableBuilder.\_wrap} (\code{variables/builder.py:1468}). Calls to user functions are inlined by \code{InliningInstructionTranslator} (\code{:6177}). Tensor operations become nodes in an FX graph owned by \code{OutputGraph} (\code{output\_graph.py:729}); everything else, including attribute reads, comparisons and \code{is}, is evaluated at trace time when the trackers know the answer. \code{compile\_subgraph} (\code{:2312}) hands the graph to the backend. We use \code{backend="eager"} throughout, which runs the captured graph without code generation, so every result we report is about graph capture and guards.
+
+\paragraph{Sources and guards.} Each tracker built from a frame value carries a \code{Source}, a path from the frame to the value: \code{LocalSource} (\code{L['op']}), \code{GlobalSource} (\code{G['OP']}), \code{AttrSource} (\code{L['ns'].op}) and so on (\code{source.py}). In Python 3.13 a closure's free variables appear in the frame locals, so a captured \code{op} also has source \code{L['op']}. When the tracer relies on a property of a value, it installs a guard on that source, for instance \code{source.make\_guard(GuardBuilder.ID\_MATCH)}. \code{GuardBuilder} (\code{guards.py:1592}) implements the guard kinds: \code{TYPE\_MATCH} (type pointer), \code{ID\_MATCH} (object identity), \code{EQUALS\_MATCH}, \code{TENSOR\_MATCH}, \code{CLOSURE\_MATCH} (a function's \code{\_\_code\_\_}), and others. \code{CheckFunctionManager} (\code{:6088}) compiles the guards of one trace into a tree of C++ \code{GuardManager} nodes (\code{torch/csrc/dynamo/guards.cpp}) that mirrors the access paths, so a guard check is a walk from the frame through attribute and item accessors to leaf checks.
+
+\paragraph{Which guard is chosen.} \code{VariableBuilder.\_wrap} dispatches on the value's type, and each branch chooses its guard. That makes guard completeness a property of each branch: if a branch returns a tracker that later answers \code{\_\_name\_\_}, \code{is} or \code{hash()} as constants, but installed no guard that pins the value, a different value at the same source will pass all guards and reuse a graph that baked in the old answer. This is the failure we study.
+
+\paragraph{Descriptors.} A descriptor is an object stored in a type's \code{\_\_dict\_\_} that customizes attribute access. CPython implements C-level attributes with several descriptor types: \code{method\_descriptor} (\code{Tensor.add}), \code{wrapper\_descriptor} or ``slot wrapper'' (\code{int.\_\_add\_\_}), \code{getset\_descriptor} (\code{Tensor.shape}, \code{function.\_\_code\_\_}), \code{member\_descriptor} (each \code{\_\_slots\_\_} field, \code{slice.start}) and \code{classmethod\_descriptor}. Reading one through its owner, \code{T.\_\_dict\_\_['shape'].\_\_get\_\_(None, T)}, returns the descriptor itself, so its identity is as stable as the type. Binding to an instance creates a fresh \code{method-wrapper} (\code{x.\_\_add\_\_ is not x.\_\_add\_\_}).
+
+\section{Existing tools}\label{sec:tools}
+
+\begin{description}
+  \item[\code{TORCH\_LOGS="guards,recompiles"}] prints the guard tree of each compiled frame and, on a recompile, the guard that failed. It reported nothing at all on \code{L['op']} for the buggy cases: a missing guard produces no log line.
+  \item[\code{torch.\_dynamo.explain(fn)(*args)}] reports graphs, graph breaks and their reasons for one call. It does not compare calls.
+  \item[\code{CompileCounter}] (\code{torch.\_dynamo.testing}) counts backend invocations, which reveals whether a call recompiled.
+  \item[\code{guard\_export\_fn}, \code{guard\_fail\_fn}] are hooks on \code{torch.\_dynamo.optimize} that receive each frame's guard set and each guard failure.
+  \item[\code{TORCH\_TRACE} / \code{tlparse}] structured traces for production debugging.
+\end{description}
+These report what Dynamo \emph{did}. None of them can report a guard that \emph{should} exist, because the evidence of a missing guard is a wrong answer, and only a comparison against eager execution shows it. guardcheck adds that comparison and uses the hooks above to explain each decision.
+
+\section{guardcheck}\label{sec:guardcheck}
+
+\paragraph{Cases.} A case is an object kind, a use site, and a pair $(a,b)$ of that kind whose eager results differ. Use sites are the operations a trace may fold to constants: calling the object, \code{\_\_name\_\_}, \code{\_\_qualname\_\_}, \code{\_\_objclass\_\_}, \code{\_\_doc\_\_}, \code{is}, \code{==}, \code{hash()}, dictionary lookup, \code{repr()}, \code{\_\_get\_\_}, \code{\_\_set\_\_} and \code{getattr(obj, d.\_\_name\_\_)}. The catalog has 82 cases over 17 kinds: the five C descriptor kinds and bound method-wrappers, \code{property}, \code{staticmethod}, \code{classmethod}, namedtuple field getters, plain objects, and a control group of ordinary callables (Python and builtin functions, bound methods, partials, \code{operator} objects, nested closures). Every body also does tensor work, so every frame produces a graph. Stateful cases provide a \code{reset} callable that runs before every eager and compiled call.
+
+\paragraph{Channels.} Each case runs through seven channels: closure cell (two closures from one factory), argument, mutated cell (one closure whose cell is rebound with \code{nonlocal}), global, default argument, object attribute, and tuple element. Each run builds fresh functions, so runs never share a code object.
+
+\paragraph{Oracle.} For a case and channel, guardcheck runs $a, b, a$ eagerly and then compiled under a counting backend, recording the guards that touch the delivered value (\code{guard\_export\_fn}), the guard that failed before each recompile (\code{guard\_fail\_fn}), the frame count after each call, and graph breaks. It assigns one verdict:
+\begin{center}\small
+\begin{tabularx}{0.95\linewidth}{@{}lX@{}}
+\toprule
+\textbf{STALE} & a compiled result differs from eager: a cache entry was reused for a value it does not fit. A missing guard. \\
+ERROR & eager or compiled raised. \\
+VACUOUS & eager gives equal results for $a$ and $b$; the pair proves nothing (kept from session 1 and enforced by a test over the whole catalog). \\
+GRAPH\_BREAK & correct, with part of the frame run by Python. \\
+RECOMPILED & correct; the call with $b$ recompiled because a guard on the value failed. \\
+RUNTIME & correct with no recompile and no break: one entry serves both values because the generated code reads the value at run time. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Interface.} \code{guardcheck run} prints a case-by-channel matrix and writes JSON and Markdown; it exits non-zero on any STALE run, so it can gate CI. \code{guardcheck explain CASE} shows one run in full:
+\begin{lstlisting}[language={}]
+$ python -m guardcheck explain getset_descriptor.name.Tensor --channel closure
+verdict   STALE                                  # nightly 2.16.0.dev20261128
+decision  call with b -> reuse
+frames    after each call: [1, 1, 1]
+guards on the delivered value:
+  (none)
+expected (eager)  : (..., 'shape') | (..., 'ndim') | (..., 'shape')
+got (compiled)    : (..., 'shape') | (..., 'shape') | (..., 'shape')
+
+verdict   RECOMPILED                             # same, with the fix
+guards on the delivered value:
+  ID_MATCH(L['op'])
+guard failures that caused recompiles:
+  0/0: ___check_obj_id(op, 4336150400), type=<class 'getset_descriptor'>
+\end{lstlisting}
+\code{guardcheck diff BEFORE.json AFTER.json} compares two builds run by run and lists fixed cases, broken cases (sound before, stale after) and spurious recompiles (RUNTIME before, RECOMPILED after). \code{guardcheck env} fingerprints the build, detecting each fix by behavior rather than by reading source. Cases whose staleness has a known upstream cause carry a note, so the summary separates explained from unexplained findings.
+
+\section{Findings}\label{sec:findings}
+
+We ran the full matrix on three builds: \textbf{stable} (torch 2.15.0, \code{d0f2af8b}), \textbf{nightly} (2.16.0.dev20261128, \code{ddee8aab}), and \textbf{patched} (nightly plus our fix). Environment for all measurements: macOS 15 on Apple arm64, CPU only, Python 3.13.15.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+build & STALE & RECOMP. & RUNTIME & BREAK & ERROR & stale cases & frames\\
+\midrule
+stable & 336 & 98 & 35 & 98 & 7 & 48 & 611\\
+nightly & 189 & 287 & 28 & 70 & 0 & 27 & 814\\
+patched & \textbf{21} & 476 & 7 & 70 & 0 & \textbf{3} & 1003\\
+\bottomrule
+\end{tabular}
+\caption{guardcheck verdicts: 82 cases $\times$ 7 channels $=$ 574 runs per build (RECOMP.\ = RECOMPILED, BREAK = GRAPH\_BREAK; frames = compiled frames over the matrix). Vacuous runs: 0.}
+\label{tab:matrix}
+\end{table}
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+object kind & cases & stale: stable & nightly & patched\\
+\midrule
+\code{method\_descriptor} (\code{Tensor.add}, \code{str.upper}) & 12 & 10 & 0 & 0\\
+\code{wrapper\_descriptor} (\code{int.\_\_add\_\_}) & 8 & 5 & \textbf{5} & 0\\
+\code{classmethod\_descriptor} & 6 & 3 & 0 & 0\\
+\code{method-wrapper} (\code{Tensor.shape.\_\_get\_\_}) & 4 & 3 & 0 & 0\\
+\code{getset\_descriptor} (\code{Tensor.shape}, \code{function.\_\_code\_\_}) & 17 & 13 & \textbf{8} & 0\\
+\code{member\_descriptor} (\code{\_\_slots\_\_}, \code{slice.start}) & 11 & 9 & \textbf{11} & 0\\
+\code{property}, namedtuple field, plain object (\code{is} only) & 7 & 3 & 3 & 3\\
+bound method, \code{partial} of a descriptor & 4 & 2 & 0 & 0\\
+control: functions, builtins, staticmethod, classmethod, operator, nested closure & 13 & 0 & 0 & 0\\
+\bottomrule
+\end{tabularx}
+\caption{Stale cases by object kind. Every case gave the same verdict through all seven channels.}
+\label{tab:kinds}
+\end{table}
+
+\paragraph{Channel independence.} On every build, no case was stale through one channel and sound through another. This is the strongest evidence against the proposal's closure framing: guards are chosen by the value's type in \code{VariableBuilder}, after the source has been formed, so the channel only changes the source's name.
+
+\paragraph{Fixed between 2.15.0 and nightly.} \code{guardcheck diff} attributes 23 cases to changes after 2.15.0: all method-descriptor cases (fcba91cc), method-wrappers, getset \code{\_\_get\_\_} and \code{repr}, classmethod descriptors and partials of descriptors.
+
+\paragraph{A regression on main.} \code{member\_descriptor ==} was correct on 2.15.0 (Dynamo broke the graph) and is stale on nightly. Main rewrote descriptor handling into \code{variables/descriptors.py}, which now traces \code{==} by constant folding (\code{python\_constant\_richcompare\_impl}) without a guard. A graph break became a silent wrong answer.
+
+\paragraph{Still unguarded on nightly.} 24 unexplained cases: getset descriptors (\code{\_\_name\_\_}, \code{is}, \code{==}, \code{hash}, dict key, \code{getattr(x, d.\_\_name\_\_)}, \code{\_\_objclass\_\_}), member descriptors (every use, including \code{\_\_get\_\_} and \code{\_\_set\_\_}), and wrapper descriptors (\code{is}, \code{==}, \code{hash}, dict key, \code{repr}). The wrapper-descriptor cases are new relative to session 1's residual.
+
+\paragraph{Known, out of scope.} The three stale cases left on the patched build compare a value with an object that arrived through a different source (\code{v is K} where \code{K} is a global). A probe shows the same with two plain user objects on all three builds, while \code{v is w} with both as arguments is guarded. This is issue \gh{196173} (open, high priority, being worked on), so guardcheck annotates these cases with it.
+
+\section{Root cause and fix}\label{sec:fix}
+
+\paragraph{Root cause.} Two branches skip the guard, with the same justification:
+\begin{lstlisting}
+# torch/_dynamo/variables/builder.py:2382, VariableBuilder._wrap (before)
+elif isinstance(value, types.GetSetDescriptorType):
+    # ... Python, on attribute lookup, can decide to create a new object on
+    # the fly, and therefore the `id` of the descriptors is not guaranteed to
+    # be same for different attribute accesses. ... we can skip guarding on them.
+    return GetSetDescriptorVariable(value)
+elif isinstance(value, types.MemberDescriptorType):
+    return MemberDescriptorVariable(value)
+
+# torch/_dynamo/variables/functions.py:2931, SkipFunctionVariable.create_with_source
+elif not is_wrapper_or_member_descriptor(value):
+    # These descriptors are not guaranteed to return the same object on
+    # attribute lookup. They are unlikely to be changed, so we can skip guarding them.
+    install_guard(source.make_guard(GuardBuilder.CLOSURE_MATCH))
+\end{lstlisting}
+The trackers then answer \code{\_\_name\_\_}, \code{\_\_objclass\_\_}, comparisons and hashes from the Python object captured at trace time, and \code{MemberDescriptorVariable.tp\_descr\_get\_impl} reads the named field. Nothing records which descriptor that was.
+
+\paragraph{The premise, measured.} We walked every type reachable from \code{gc.get\_objects()} in a process with torch imported and looked up each descriptor in its type's \code{\_\_dict\_\_} twice through \code{getattr(owner, name)}. All 5,915 descriptors (2,459 getset, 467 member, 549 wrapper, 634 method, 21 classmethod, 1,265 property, 464 tuplegetter, 120 others) returned the identical dictionary entry both times. The comment is true only of bound method-wrappers, which are not these types.
+
+\paragraph{Fix.} Install \code{ID\_MATCH} on a getset or member descriptor built from a non-constant source, and keep that source on the tracker; in \code{SkipFunctionVariable}, install \code{ID\_MATCH} for descriptors and keep skipping bound method-wrappers:
+\begin{lstlisting}
+elif isinstance(value, (types.GetSetDescriptorType, types.MemberDescriptorType)):
+    # A descriptor lives in its owner's type dict, so lookups return the
+    # same object. Tracing constant-folds its name, identity and the
+    # field it reads, so a sourced descriptor needs an identity guard.
+    if not is_constant_source(self.source):
+        self.install_guards(GuardBuilder.ID_MATCH)
+    if isinstance(value, types.GetSetDescriptorType):
+        return GetSetDescriptorVariable(value, source=self.source)
+    return MemberDescriptorVariable(value, source=self.source)
+\end{lstlisting}
+\code{ID\_MATCH} is what the same file already uses for the descriptor behind a method-wrapper and what \code{GetSetDescriptorVariable.tp\_repr\_impl} installs lazily. The complete patch adds 19 and removes 14 lines in two files (13 added lines of code, the rest comments) plus 84 lines of tests (\code{upstream/0001-*.patch}); it passes PyTorch's pinned \code{ruff} check and format.
+
+\paragraph{Choosing between two designs.} The handoff left open whether to guard at build time (design~1) or lazily at each use site (design~2, the direction of recent work in \code{descriptors.py}). We implemented both and ran guardcheck on getset and member descriptors:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+design & stale cases left & extra recompiles\\
+\midrule
+1: \code{ID\_MATCH} when built (chosen) & 0 & 3 cases (\code{\_\_qualname\_\_}, \code{\_\_doc\_\_}, wrapper \code{\_\_name\_\_})\\
+2: \code{ID\_MATCH} at 8 use sites & 3 (\code{getset is}, \code{member is}, \code{member ==}) & 0\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Design~2 cannot see \code{is}: \code{IS\_OP} (\code{symbolic\_convert.py:4574}) resolves identity through generic comparison handlers and never asks the descriptor's tracker. Any use the descriptor class does not intercept is unguarded by construction, which is how the residual arose. Design~1 is complete for our catalog. Its cost is one recompile per distinct descriptor value in three uses that Dynamo already reads at run time; past the recompile limit (default 8) Dynamo falls back to eager, which is slower but correct.
+
+\paragraph{Regression tests.} Sixteen tests in \code{test/dynamo/test\_functions.py}, in the style of fcba91cc's tests: getset descriptors under seven uses, member descriptors under four, wrapper descriptors under four, and the closure-factory form of \gh{197811}. Each passes a descriptor pair four times with \code{fullgraph=True} and asserts both the results and exactly two compiled frames, so a fix that is correct but recompiles every call also fails. On nightly 13 of the 16 fail; with the fix all pass. Our own suite (\code{tests/}, 51 tests) adds mutated cells, repeated calls, a ``same descriptor never recompiles'' check and tests of guardcheck itself; it marks tests \code{xfail(strict=True)} on builds that lack a fix, so it passes on every build and any change in behavior shows up: stable 30 passed and 21 xfailed, nightly 35 and 16, patched 51 passed.
+
+\section{Evaluation}\label{sec:eval}
+
+\paragraph{Correctness.} With the fix, guardcheck finds no unexplained stale case (Table~\ref{tab:matrix}); the 24 cases stale on nightly all become RECOMPILED, and \code{guardcheck diff} reports zero cases broken.
+
+\paragraph{Compilation counts.} Over the whole matrix, compiled frames rise from 814 to 1003. 168 runs go from STALE to RECOMPILED; these extra compiles are the price of correct answers. 21 runs go from RUNTIME to RECOMPILED (the three cases above). These were correct without recompiling, and they are the only extra compiles the fix causes. A dedicated test confirms that passing the \emph{same} descriptor repeatedly never recompiles.
+
+\paragraph{PyTorch's own tests.} We ran 14 files of \code{test/dynamo} (functions, subclasses, misc, guard serialization, guard manager, recompiles, \code{tp\_getattro}/\code{tp\_setattro}/\code{tp\_slots}, user-defined objects, repros, guard exclusion, skip-guard-eval, precompile) with \code{pytest -n 5}, 3,487 tests per run, three times per build. Apart from our new tests, nightly and patched each showed the same three failures in some runs: \code{test\_recompiles.py::test\_nn\_module\_method\_mutation\_recompiles\_*\_mutation\_code} (nightly in 1 of 3 runs, patched in 2 of 3). Replaying the failing xdist worker's order serially reproduced them on unpatched nightly, and bisection reduced the trigger to one earlier test:
+\begin{lstlisting}[language=bash]
+pytest test_guard_manager.py::TagSafetyChecks::test_custom_metaclass_mro_first_item_mutation \
+       test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method_forward_mutation_code
+# 1 failed, 1 passed on nightly and on patched; the second test passes alone
+\end{lstlisting}
+This is a pre-existing order-dependent stale result in PyTorch, unrelated to the fix. Otherwise the patched build passed all 3,446 tests in every run, including \code{test\_subclasses.py::test\_subclass\_method\_override}, which broke the earlier broad-guard attempt \ghpr{200438}.
+
+\paragraph{Guard overhead.} We timed the cache-hit path by calling the cache entry's guard manager directly (\code{guard\_manager.check(f\_locals)}) and by calling the compiled function, in 10 interleaved trials per build, each the median of $15\times 20{,}000$ calls:
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+workload & \multicolumn{2}{c}{guard check} & compiled call\\
+ & nightly & patched & nightly $\rightarrow$ patched\\
+\midrule
+descriptor arg., \code{d.\_\_name\_\_} & 247 ns & 293 ns & 3.68 $\rightarrow$ 3.78\,\textmu s\\
+member, \code{d.\_\_get\_\_(h)} & 282 ns & 331 ns & 3.76 $\rightarrow$ 3.76\,\textmu s\\
+control: MLP, same guards & 1287 ns & 1289 ns & 16.4 $\rightarrow$ 17.2\,\textmu s\\
+\bottomrule
+\end{tabular}
+\end{center}
+Run order biases a single comparison: in the five trials where nightly ran first, the control alone moved by +94\,ns. We therefore alternated the order and report medians over all ten. The added guard costs about 50\,ns per guard evaluation when a descriptor is an input, roughly 1\% of a cache-hit call, and nothing on frames without descriptor inputs. Compiled-call medians vary by several hundred nanoseconds between trials, so differences below that are noise.
+
+\paragraph{A silent wrong answer in model-shaped code.} \code{examples/ml\_silent\_wrong\_answer.py} has two examples. In example~A, two instances of one \code{nn.Module} store \code{Tensor.add} (a residual block) or \code{Tensor.mul} (a gate) as their combine op. In example~B, a multi-task loss weights each term by a field of a \code{dataclass(slots=True)} config, passed as the field's descriptor, \code{LossWeights.kl}; slotted dataclass fields are member descriptors.
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+example & stable 2.15.0 & nightly & patched\\
+\midrule
+A: residual vs.\ gate block & wrong (max error 2.55) & correct & correct\\
+B: loss weighted by slotted field & wrong & \textbf{wrong}: KL weighted 1.0, not 0.05 & correct\\
+\bottomrule
+\end{tabular}
+\end{center}
+In B the compiled total loss is 2.06 where eager gives 1.08. Nothing warns. Training on it would optimize the wrong objective. We note that passing a field descriptor rather than a name string is an uncommon style; we did not find this pattern in a public codebase, and the \code{\_\_torch\_function\_\_} route the handoff suggested hands subclasses a bound method-wrapper, which is already guarded.
+
+\section{Upstream contribution}
+
+PyTorch accepts AI-assisted contributions only with a human author, disclosure, and an issue labelled \code{actionable} before a PR (its \code{AI\_POLICY.md} and PR template). Nothing was posted. \code{upstream/} holds three drafts for the team to review and post: a comment on \gh{197811} with the evidence that fcba91cc fixed it and the closure-factory regression test; a bug report for the residual with a minimal reproducer (no duplicate found in a search of open and closed issues); and a draft PR description with root cause, design comparison and test plan, whose human-written summary is left blank. The pre-existing \code{test\_recompiles} order dependence is a fourth candidate report.
+
+\section{Limitations}\label{sec:limits}
+
+\begin{itemize}
+  \item \textbf{Platform.} All results are from one macOS arm64 machine, CPU only, Python 3.13, \code{backend="eager"}. We did not test Linux, CUDA, Inductor, or Python versions where closures are not frame locals.
+  \item \textbf{Nightly drift.} The nightly is pinned to 2026-11-28. Main changes daily; the patch may need rebasing, and results on later nightlies may differ.
+  \item \textbf{Catalog coverage.} guardcheck finds only what its 82 cases exercise. A clean result means ``no stale result for these cases'', not ``guards are complete''. Cases are hand-written; the catalog is not generated from Dynamo's tracker classes.
+  \item \textbf{Extra recompiles.} The fix recompiles once per distinct descriptor in three uses that were correct without it. Code that feeds many distinct descriptors through one frame could reach the recompile limit and fall back to eager. We argue this is rare but did not measure it on real workloads.
+  \item \textbf{Tests run.} We ran 14 of the dynamo test files, not PyTorch's full CI, and not \code{spin fixlint} (only the pinned \code{ruff} on changed files). Guard serialization tests passed, but we did not test precompile packages that \emph{load} serialized guards across processes.
+  \item \textbf{Unexplained.} The root cause of the pre-existing \code{test\_recompiles} order dependence is not known; we only isolated its trigger.
+  \item \textbf{Overhead resolution.} Our timing setup cannot resolve differences below a few tens of nanoseconds; the overhead figure is an upper estimate of order, not a precise cost.
+  \item \textbf{ML realism.} Example~B is realistic in mechanism but uses an uncommon coding style. We did not find the residual in an existing open-source model.
+  \item \textbf{Related work.} We compared against Dynamo's own tools and well-known compiler differential testing (Csmith, EMI, NNSmith) but did not do a systematic literature search; novelty claims are provisional.
+  \item \textbf{Human verification.} The results were produced in an AI-aided session; independent reruns by the team (\code{scripts/reproduce.sh}) and a line-by-line review of the patch are still to be recorded in the AI log before anything is posted upstream.
+\end{itemize}
+
+\section{Future work}
+
+The approach generalizes beyond descriptors. Every \code{VariableBuilder} branch states, implicitly, which properties of a value the trace may rely on; guardcheck checks that statement from outside. Three steps would make this a research contribution rather than a bug fix: generate cases from the tracker classes and their constant-folding paths instead of writing them by hand; extend the oracle to mutations between calls (the class of \gh{196173} and the \code{\_\_code\_\_} flake we found), using the same differential idea; and run it continuously against nightlies, reporting a count of real bugs found. Related reports filed by others in 2026 (\gh{201369}, \gh{196173}, \gh{202686}) suggest the class is large. A systematic tool with a bug count could fit a software-engineering or systems workshop. A single guard fix would not be a machine-learning-venue paper, and we do not claim one.
+
+\section{AI use log}\label{sec:ai}
+
+The proposal declared this project AI-aided. Full entries are in \code{docs/AI\_LOG.md}; this is a summary.
+
+\paragraph{Session 1} (Claude Fable 5.2, Claude app, cloud Linux sandbox). It found that the motivating bug was fixed on main and traced the fix to fcba91cc, reproduced it on 2.15.0, wrote the first 43-case battery and showed the failure is not closure-specific, and found the getset/member residual. It could not install a nightly (blocked host), so the residual was unverified on main; one battery case was vacuous; several ``correct'' probes went unexplained.
+
+\paragraph{Session 2} (Claude Opus 5.5, Claude Code, this repository). It ran the nightly check and confirmed the residual; built guardcheck, the test suites, the fix, the benchmark and the ML example; found the wrapper-descriptor gap and the \code{member ==} regression; measured the identity premise instead of arguing it; compared the two fix designs by experiment; and isolated the pre-existing test flake. Failures: several test-harness mistakes that produced runs testing nothing, each caught only because the run said ``no tests ran'' (a sparse PyTorch checkout shadowing the installed package, a repository \code{pytest.ini} breaking xdist workers, an unsplit shell variable); a cleanup that deleted raw verbose test logs, leaving only trimmed copies; two vacuous catalog pairs and two wrong test expectations for 2.15.0, caught by its own tests; a first benchmark that crashed; a first reading of \code{v is K} as a new general bug, corrected by a duplicate search to \gh{196173}; and a related-work section that is not a literature search.
+
+\paragraph{Assessment.} AI help was most valuable for navigating a codebase of several hundred thousand lines and for running many controlled experiments quickly. It was least reliable when a tool failed silently, where it needed an explicit check that work had actually run. Every claim in this report is backed by a command and an output file in \code{results/}; inferences are labelled as such in \code{docs/RESEARCH\_LOG.md}.
+
+\appendix
+\section{Repository and reproduction}\label{app:repro}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\code{guardcheck/} & the tool: \code{cases.py} (catalog), \code{channels.py}, \code{oracle.py}, \code{report.py}, \code{env.py}, CLI in \code{\_\_main\_\_.py}\\
+\code{tests/} & project test suite (51 tests)\\
+\code{examples/} & the ML example\\
+\code{bench/} & guard overhead benchmark and summary\\
+\code{upstream/} & patch against PyTorch main and drafts of the issue, comment and PR\\
+\code{results/} & every measurement cited here (JSON, Markdown, trimmed logs)\\
+\code{research/} & session-1 probes, unchanged, and the design-2 prototype\\
+\code{docs/} & research log, AI log, original proposal, course rules\\
+\code{scripts/} & \code{setup\_envs.sh} builds the four environments; \code{reproduce.sh} regenerates \code{results/}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lstlisting}[language=bash]
+scripts/setup_envs.sh          # .venv-{stable,nightly,patched,design2}; needs uv
+.venv-patched/bin/python -m pytest tests
+.venv-nightly/bin/python -m guardcheck run --kind member_descriptor
+.venv-nightly/bin/python -m guardcheck explain member_descriptor.get.slots --channel closure
+.venv-nightly/bin/python examples/ml_silent_wrong_answer.py
+SKIP_PYTORCH_TESTS=1 scripts/reproduce.sh
+\end{lstlisting}
+
+\end{document}

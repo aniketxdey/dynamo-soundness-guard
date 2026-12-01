@@ -1,0 +1,54 @@
+{
+ "before": "2.15.0",
+ "after": "2.16.0.dev20261128",
+ "transitions": {
+  "ERROR->STALE": 7,
+  "GRAPH_BREAK->GRAPH_BREAK": 70,
+  "GRAPH_BREAK->RECOMPILED": 21,
+  "GRAPH_BREAK->STALE": 7,
+  "RECOMPILED->RECOMPILED": 98,
+  "RUNTIME->RECOMPILED": 7,
+  "RUNTIME->RUNTIME": 28,
+  "STALE->RECOMPILED": 161,
+  "STALE->STALE": 175
+ },
+ "fixed_cases": [
+  "bound_method.call.MethodType",
+  "classmethod_descriptor.eq",
+  "classmethod_descriptor.hash",
+  "classmethod_descriptor.is",
+  "getset_descriptor.get.Tensor",
+  "getset_descriptor.get.Tensor.tensor",
+  "getset_descriptor.get.dtype",
+  "getset_descriptor.get.function",
+  "getset_descriptor.repr.Tensor",
+  "method-wrapper.call.getset",
+  "method-wrapper.call.member",
+  "method-wrapper.name",
+  "method_descriptor.call.Tensor",
+  "method_descriptor.call.Tensor.dunder",
+  "method_descriptor.call.Tensor.int",
+  "method_descriptor.call.Tensor.unary",
+  "method_descriptor.dict_key.Tensor",
+  "method_descriptor.eq.Tensor",
+  "method_descriptor.hash.Tensor",
+  "method_descriptor.is.Tensor",
+  "method_descriptor.name.Tensor",
+  "method_descriptor.repr.Tensor",
+  "partial.call.descriptor"
+ ],
+ "broken_cases": [
+  "member_descriptor.eq.slots"
+ ],
+ "spurious_recompiles": [
+  "classmethod_descriptor.name/arg",
+  "classmethod_descriptor.name/attr",
+  "classmethod_descriptor.name/closure",
+  "classmethod_descriptor.name/container",
+  "classmethod_descriptor.name/default_arg",
+  "classmethod_descriptor.name/global",
+  "classmethod_descriptor.name/mutated_cell"
+ ],
+ "total_frames_before": 611,
+ "total_frames_after": 814
+}

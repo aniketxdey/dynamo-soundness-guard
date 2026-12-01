@@ -1,0 +1,182 @@
+===== stable
+numel method_descriptor
+shape getset_descriptor | dtype getset_descriptor | ndim getset_descriptor | T getset_descriptor | mT getset_descriptor | real getset_descriptor | imag getset_descriptor | grad getset_descriptor | device getset_descriptor | is_leaf getset_descriptor | requires_grad getset_descriptor | data getset_descriptor | 
+#197811 repro dynamic=True: add=9.0 mul=9.0 expected 9, 18 -> BUG
+#197811 repro dynamic=False: add=9.0 mul=9.0 expected 9, 18 -> BUG
+#197811 repro dynamic=None: add=9.0 mul=9.0 expected 9, 18 -> BUG
+WRONG frames=1 getset .__name__
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'ndim') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'shape')
+ok    frames=1 getset .__qualname__
+ok    frames=2 getset .__doc__
+ok    frames=1 getset .__objclass__
+WRONG frames=1 getset .__get__(x)
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 2) 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), torch.Size([2, 3]))
+WRONG frames=1 getset is-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 getset ==-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 getset in dict key
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+ok    frames=2 getset id()
+WRONG frames=1 getset hash()
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 getset repr/str
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), "<attribute 'ndim' of 'torch._C.TensorBase' objects>") 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), "<attribute 'shape' of 'torch._C.TensorBase' objects>")
+WRONG frames=1 getset getattr(x, d.__name__)
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 2) 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), torch.Size([2, 3]))
+WRONG frames=1 member .__get__(h)
+        expected: tensor([[8., 8., 8.],
+        [8., 8., 8.]]) 
+        got     : tensor([[4., 4., 4.],
+        [4., 4., 4.]])
+WRONG frames=1 member .__name__
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'second') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'first')
+WRONG frames=1 member is-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 member getattr(cfg, d.__name__) [optimizer hyperparam]
+        expected: tensor([[0.9000, 0.9000, 0.9000],
+        [0.9000, 0.9000, 0.9000]]) 
+        got     : tensor([[0.1000, 0.1000, 0.1000],
+        [0.1000, 0.1000, 0.1000]])
+WRONG frames=1 member d.__get__(cfg)  [optimizer hyperparam]
+        expected: tensor([[0.9000, 0.9000, 0.9000],
+        [0.9000, 0.9000, 0.9000]]) 
+        got     : tensor([[0.1000, 0.1000, 0.1000],
+        [0.1000, 0.1000, 0.1000]])
+ERR   member .__set__ then read: AssertionError: Expected attribute mutation for LazyVariableTracker(realized: UserDefinedObjectVariable(Holder)) in store_attr
+WRONG frames=1 method-wrapper of member __get__
+        expected: tensor([[8., 8., 8.],
+        [8., 8., 8.]]) 
+        got     : tensor([[4., 4., 4.],
+        [4., 4., 4.]])
+WRONG frames=1 method-wrapper of getset __set__ name
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__set__') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__get__')
+ok    frames=1 classmethod_descriptor dict.fromkeys / bytes.fromhex name
+ok    frames=1 wrapper_descriptor name
+WRONG frames=1 method_descriptor name
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'mul') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'add')
+WRONG frames=1 numpy-style: types.GetSetDescriptorType of a python type (function.__code__)
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__defaults__') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__code__')
+===== nightly
+numel method_descriptor
+shape getset_descriptor | dtype getset_descriptor | ndim getset_descriptor | T getset_descriptor | mT getset_descriptor | real getset_descriptor | imag getset_descriptor | grad getset_descriptor | device getset_descriptor | is_leaf getset_descriptor | requires_grad getset_descriptor | data getset_descriptor | 
+#197811 repro dynamic=True: add=9.0 mul=18.0 expected 9, 18 -> ok
+#197811 repro dynamic=False: add=9.0 mul=18.0 expected 9, 18 -> ok
+#197811 repro dynamic=None: add=9.0 mul=18.0 expected 9, 18 -> ok
+WRONG frames=1 getset .__name__
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'ndim') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'shape')
+ok    frames=1 getset .__qualname__
+ok    frames=2 getset .__doc__
+ok    frames=1 getset .__objclass__
+ok    frames=2 getset .__get__(x)
+WRONG frames=1 getset is-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 getset ==-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 getset in dict key
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+ok    frames=2 getset id()
+WRONG frames=1 getset hash()
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+ok    frames=2 getset repr/str
+WRONG frames=1 getset getattr(x, d.__name__)
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 2) 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), torch.Size([2, 3]))
+WRONG frames=1 member .__get__(h)
+        expected: tensor([[8., 8., 8.],
+        [8., 8., 8.]]) 
+        got     : tensor([[4., 4., 4.],
+        [4., 4., 4.]])
+WRONG frames=1 member .__name__
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'second') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), 'first')
+WRONG frames=1 member is-compare
+        expected: tensor([[3., 3., 3.],
+        [3., 3., 3.]]) 
+        got     : tensor([[2., 2., 2.],
+        [2., 2., 2.]])
+WRONG frames=1 member getattr(cfg, d.__name__) [optimizer hyperparam]
+        expected: tensor([[0.9000, 0.9000, 0.9000],
+        [0.9000, 0.9000, 0.9000]]) 
+        got     : tensor([[0.1000, 0.1000, 0.1000],
+        [0.1000, 0.1000, 0.1000]])
+WRONG frames=1 member d.__get__(cfg)  [optimizer hyperparam]
+        expected: tensor([[0.9000, 0.9000, 0.9000],
+        [0.9000, 0.9000, 0.9000]]) 
+        got     : tensor([[0.1000, 0.1000, 0.1000],
+        [0.1000, 0.1000, 0.1000]])
+WRONG frames=1 member .__set__ then read
+        expected: tensor([[23., 23., 23.],
+        [23., 23., 23.]]) 
+        got     : tensor([[19., 19., 19.],
+        [19., 19., 19.]])
+ok    frames=2 method-wrapper of member __get__
+ok    frames=2 method-wrapper of getset __set__ name
+ok    frames=2 classmethod_descriptor dict.fromkeys / bytes.fromhex name
+ok    frames=1 wrapper_descriptor name
+ok    frames=2 method_descriptor name
+WRONG frames=1 numpy-style: types.GetSetDescriptorType of a python type (function.__code__)
+        expected: (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__defaults__') 
+        got     : (tensor([[2., 2., 2.],
+        [2., 2., 2.]]), '__code__')
+
+[exited with code 0]

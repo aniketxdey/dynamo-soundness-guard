@@ -1,0 +1,15 @@
+# Trimmed log: FAILED lines and the final summary only.
+FAILED [0.0235s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_dict_key
+FAILED [0.0231s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_eq
+FAILED [0.0320s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_hash
+FAILED [0.0233s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_is
+FAILED [0.0220s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_name
+FAILED [0.0266s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_dict_key
+FAILED [0.0387s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_hash
+FAILED [0.0241s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_is
+FAILED [0.0230s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_repr
+FAILED [0.0328s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_get
+FAILED [0.0327s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_getattr_by_name
+FAILED [0.0463s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_is
+FAILED [0.0514s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_name
+13 failed, 3433 passed, 10 skipped, 31 xfailed, 127 subtests passed in 138.10s (0:02:18)
