@@ -6,7 +6,7 @@
 
 `torch.compile` reuses a compiled function only when a set of runtime checks, called guards, says the new inputs match the old ones. If a guard is missing, PyTorch reuses code that was compiled for a different value and silently returns the wrong answer. This project builds a tool that finds those missing guards, uses it to find a family of them that is still present in PyTorch's development build, and fixes them.
 
-COSC 59 final project, Dartmouth, Fall 2026, by Mithun Mahesh and Aniket Dey. The full write-up is [`report/report.pdf`](report/report.pdf).
+COSC 59 final project, Dartmouth, Fall 2026, by Mithun Mahesh and Aniket Dey. The full write-up is [`report.pdf`](report.pdf) (LaTeX source: [`report.tex`](report.tex)).
 
 ## For Prof. Bratus: quick demo
 
@@ -85,6 +85,7 @@ Everything was measured on one Mac, on CPU, with Python 3.13 and the `eager` bac
 
 | Path | Contents |
 |---|---|
+| `report.pdf`, `report.tex` | The written report and its LaTeX source |
 | `guardcheck/` | The tool: case catalog, delivery channels, the comparison oracle, reports, and the command-line interface |
 | `tests/` | Project test suite; tests whose fix a build lacks are marked as expected failures, so it passes on every build |
 | `examples/` | The model-shaped wrong-loss example |
