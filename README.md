@@ -4,7 +4,7 @@
 
 # Missing Guards in `torch.compile`: Differential Testing of Guard Soundness in TorchDynamo
 
-> COSC 59 final project, Dartmouth, Fall 2026, by Mithun Mahesh and Aniket Dey. The full report is [*Missing Guards in torch.compile* (PDF)](Missing%20Guards%20in%20torch.compile%20-%20Differential%20Testing%20of%20Guard%20Soundness%20in%20TorchDynamo.pdf). The project started from PyTorch issue [#197811](https://github.com/pytorch/pytorch/issues/197811).
+> Fall 2026 COSC 59 final project by Mithun Mahesh and Aniket Dey. Full report is [*Missing Guards in torch.compile* (PDF)](Missing%20Guards%20in%20torch.compile%20-%20Differential%20Testing%20of%20Guard%20Soundness%20in%20TorchDynamo.pdf). The project started from PyTorch issue [#197811](https://github.com/pytorch/pytorch/issues/197811).
 
 ## Abstract
 
