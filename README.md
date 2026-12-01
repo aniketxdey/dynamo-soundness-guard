@@ -1,10 +1,13 @@
 # Missing Guards in `torch.compile`: Differential Testing of Guard Soundness in TorchDynamo
 
+> Fall 2026 COSC 59 final project by Mithun Mahesh and Aniket Dey. 
+> Full report is [*Missing Guards in torch.compile* (PDF)](Missing%20Guards%20in%20torch.compile%20-%20Differential%20Testing%20of%20Guard%20Soundness%20in%20TorchDynamo.pdf). The project started from PyTorch issue [#197811](https://github.com/pytorch/pytorch/issues/197811).
+
 <p align="center">
   <img src="docs/assets/headline.png" alt="Incorrect torch.compile Results by Object Kind: a bar chart of guardcheck cases with incorrect compiled output on three builds. PyTorch 2.15.0 has 48, the 2026-11-28 nightly has 27 (all getset, member and wrapper descriptors apart from three cases of issue #196173), and the nightly with our fix has 3." width="900">
 </p>
 
-> Fall 2026 COSC 59 final project by Mithun Mahesh and Aniket Dey. Full report is [*Missing Guards in torch.compile* (PDF)](Missing%20Guards%20in%20torch.compile%20-%20Differential%20Testing%20of%20Guard%20Soundness%20in%20TorchDynamo.pdf). The project started from PyTorch issue [#197811](https://github.com/pytorch/pytorch/issues/197811).
+
 
 ## Abstract
 
