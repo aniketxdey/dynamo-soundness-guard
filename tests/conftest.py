@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Shared fixtures. The environment fingerprint is measured once per session.
 
 Soundness tests are expected to fail on builds that lack a fix. Rather than

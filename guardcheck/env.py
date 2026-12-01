@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Environment fingerprint, so every result is labelled with what produced it.
 
 The fix flags are measured by behavior, not by reading source, so they are

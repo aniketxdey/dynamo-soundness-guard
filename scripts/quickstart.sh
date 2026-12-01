@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 #
 # Lightweight demo: one PyTorch install instead of the four that
 # scripts/setup_envs.sh builds. About 150-250 MB to download (CPU wheel), a few

@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Tests of the guardcheck tool itself: classifier, oracle, channels, CLI."""
 
 from __future__ import annotations

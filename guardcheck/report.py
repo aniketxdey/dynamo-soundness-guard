@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Render observations as a terminal table, Markdown, or a kind x channel matrix."""
 
 from __future__ import annotations

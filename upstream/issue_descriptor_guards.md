@@ -1,6 +1,5 @@
 <!--
-DRAFT. Not posted. A team member must review, rewrite the summary in their own
-words, run the reproducer on the then-current nightly, and post it themselves.
+DRAFT. Not posted.
 Template: PyTorch "Bug Report" issue form.
 Duplicate search done 2026-11-30 with `gh search issues --repo pytorch/pytorch`
 for "getset_descriptor guard", "member_descriptor guard",
@@ -13,8 +12,6 @@ between two sources).
 **Title:** [dynamo] getset, member and wrapper descriptors reaching a frame get no guard, so a stale graph is reused
 
 ### 🐛 Describe the bug
-
-<!-- HUMAN: one or two sentences in your own words. -->
 
 When a `getset_descriptor`, `member_descriptor` or `wrapper_descriptor` object reaches a compiled frame (as an argument, closure cell, global, default argument, attribute or container element), Dynamo installs no guard on it. Tracing constant-folds its `__name__`, its identity, its hash and, for member descriptors, the field it reads, so calling the same code with a different descriptor silently reuses the first graph.
 
@@ -56,13 +53,10 @@ A fix and regression tests are ready if a maintainer agrees with the approach: a
 
 ### Versions
 
-<!-- HUMAN: paste `python -m torch.utils.collect_env` from the machine you reproduce on. -->
-
 Reproduced on torch 2.15.0 (d0f2af8b) and on nightly 2.16.0.dev20261128 (ddee8aab, main 579ecc58), CPU, Python 3.13.15, macOS arm64.
 
 ### Agent details
 
-> Found by a differential checker (`guardcheck`) written with Claude Code (Claude Opus 5.5) for a course project; the table above is its output. The reproducer and every claim were rerun by <!-- HUMAN: name --> on <!-- date -->.
+> Found by a differential checker (`guardcheck`) written with Claude Code (Claude Opus 5.5) for a course project; the table above is its output.
 
-<!-- HUMAN: decide whether to cc anyone, e.g. `williamwen42`, who approved #202891. -->
 

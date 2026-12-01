@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 #
 # Build the four environments every result in this repo was measured in.
 #

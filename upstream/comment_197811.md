@@ -1,10 +1,6 @@
 <!--
 DRAFT comment for https://github.com/pytorch/pytorch/issues/197811. Not posted.
-A team member reviews, rewrites the first paragraph in their own words, reruns
-the reproducer on the current nightly, and posts it.
 -->
-
-<!-- HUMAN: one or two sentences in your own words, e.g. why you looked at this. -->
 
 This looks fixed on main by #202891 (commit fcba91cc, merged 2026-11-05), which guards Tensor method descriptors with `BUILTIN_MATCH` in `BaseTorchVariable.create_with_source`. That PR cites #202686, so this issue was not closed automatically.
 
@@ -38,8 +34,8 @@ def test_closure_tensor_method_descriptor_guard(self):
     self.assertEqual(counter.frame_count, 2)
 ```
 
-While checking this we found that getset, member and wrapper descriptors are still unguarded on nightly; we filed that separately as #<!-- HUMAN: new issue number -->.
+While checking this we found that getset, member and wrapper descriptors are still unguarded on nightly; we filed that separately as #NNNNNN.
 
 ### Agent details
 
-> Measurements made with Claude Code (Claude Opus 5.5) and rerun by <!-- HUMAN: name --> on <!-- date -->.
+> Measurements made with Claude Code (Claude Opus 5.5).

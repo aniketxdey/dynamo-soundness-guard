@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """The case catalog: object kind x use site.
 
 A case is a pair of values (a, b) of one kind and a body that uses the value

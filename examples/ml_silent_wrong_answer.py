@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Silent wrong answers from missing descriptor guards, in model-shaped code.
 
 Example A: a feature-wise combine block. Two instances of one nn.Module class

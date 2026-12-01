@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Prototype of fix design 2 (lazy, use-site guards), for comparison only.
 
 Applies in place to an installed nightly (unpatched) torch/_dynamo:

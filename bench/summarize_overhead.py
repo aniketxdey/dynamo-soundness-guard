@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Summarize bench/overhead.py trials: per-workload medians for nightly vs patched.
 
 Usage: python bench/summarize_overhead.py results/overhead

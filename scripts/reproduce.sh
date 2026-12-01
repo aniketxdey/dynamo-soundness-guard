@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 #
 # Regenerate every result in results/ from the environments built by
 # scripts/setup_envs.sh. Takes about 15 minutes on a 10-core laptop, most of it

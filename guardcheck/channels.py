@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Delivery channels: the ways a value can reach a compiled frame.
 
 Each channel builds fresh functions for one run, so different runs never share

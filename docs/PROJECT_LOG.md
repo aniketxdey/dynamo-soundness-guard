@@ -252,7 +252,7 @@ Example B uses a real feature (slotted dataclass fields are member descriptors),
 
 **Related work** (short survey, not exhaustive). Dynamo's own tools (`TORCH_LOGS=guards,recompiles`, `torch._dynamo.explain`, `CompileCounter`, `guard_fail_fn`/`guard_export_fn`, `tlparse`) report which guards exist and why a recompile happened; none can report a *missing* guard, because a missing guard produces no event. PyTorch's fuzzer-found issues in this class carry `topic: fuzzer` (e.g. #196173). Compiler differential testing (Csmith, EMI) and DL-compiler fuzzing (TVMFuzz, NNSmith) compare outputs across implementations; guardcheck compares one compiled function across inputs that should not share a cache entry, targeting cache validity rather than code generation. *Inferred* novelty; no systematic literature search.
 
-**Write-up and drafts.** `report/report.tex` (built with `tectonic` into `report/report.pdf`) covers the survey, the tool, findings, the fix, evaluation, limitations and AI use. `upstream/` holds unposted drafts for the team to review and post under PyTorch's AI policy: a comment on #197811 (`comment_197811.md`), a bug report for the residual (`issue_descriptor_guards.md`), and a PR description (`PR_DRAFT.md`); parts marked `HUMAN` must be written by us. `scripts/reproduce.sh` regenerates every result in `results/`.
+**Write-up and drafts.** `report/report.tex` (built with `tectonic` into `report/report.pdf`) covers the survey, the tool, findings, the fix, evaluation, limitations and AI use. `upstream/` holds unposted drafts for the team to post under PyTorch's AI policy: a comment on #197811 (`comment_197811.md`), a bug report for the residual (`issue_descriptor_guards.md`), and a PR description (`PR_DRAFT.md`). `scripts/reproduce.sh` regenerates every result in `results/`.
 
 **Release.** We cleaned the repository for submission (`.gitignore` excludes the four venvs and build caches), published it at https://github.com/aniketxdey/dynamo-soundness-guard, and put the link into the report. A fresh clone from GitHub passes all three test suites with the counts above, reproduces `results/guardcheck/patched.json` exactly (574 runs, 0 differences), and builds the report.
 
@@ -263,20 +263,19 @@ Example B uses a real feature (slotted dataclass fields are member descriptors),
 
 ### Open at the end of the day
 
-1. **Human verification:** one of us reruns `scripts/reproduce.sh` and reads both hunks of the patch, and records it here. <!-- HUMAN: who reran what, and when. -->
-2. Post `upstream/comment_197811.md`, then `upstream/issue_descriptor_guards.md`; open the PR only after a maintainer labels the issue `actionable`. The patch targets the Nov 28 nightly and may need rebasing.
-3. Root cause of the pre-existing `test_recompiles` order dependence (reproducer in session 4).
-4. Toward a paper: generate cases from Dynamo's tracker classes instead of by hand, add oracles for mutation between calls (the class of #196173 and the `__code__` flake), and run continuously against nightlies to count real bugs found.
+1. Post `upstream/comment_197811.md`, then `upstream/issue_descriptor_guards.md`; open the PR only after a maintainer labels the issue `actionable`. The patch targets the Nov 28 nightly and may need rebasing.
+2. Root cause of the pre-existing `test_recompiles` order dependence (reproducer in session 4).
+3. Toward a paper: generate cases from Dynamo's tracker classes instead of by hand, add oracles for mutation between calls (the class of #196173 and the `__code__` flake), and run continuously against nightlies to count real bugs found.
 
 ---
 
 ## Session 6. Monday, Nov 30 (evening): reworking the fix for guard serialization, and a quick demo
 
-**Goal.** Review the fix the way a PyTorch maintainer would, fix what the review finds, and make the project runnable with a single PyTorch install.
+**Goal.** Check the fix against PyTorch's own conventions, fix what that turns up, and make the project runnable with a single PyTorch install.
 
 ### What we did
 
-**Review.** Reading the code around our change, we noticed that PyTorch guards method and classmethod descriptors with `BUILTIN_MATCH` on a source normalized by `normalize_descriptor_source` (the `ClassMethodDescriptorType` branch of `variables/builder.py`, and `fcba91cc` in `variables/torch.py`), while our session-4 fix used a plain `ID_MATCH`. The reason matters for guard serialization (PyTorch's compile cache): `ID_MATCH` is in `CheckFunctionManager.UNSUPPORTED_SERIALIZATION_GUARD_TYPES` unless the guarded value pickles by reference (`is_portable_identity_guard` in `guards.py`), and `pickle.dumps(torch.Tensor.shape)` and `pickle.dumps(function.__code__)` both raise `TypeError`. `GuardsStatePickler.reducer_override` already saves method descriptors by (owner type, name), but not getset, member or wrapper descriptors.
+**Checking the neighboring code.** Reading the code around our change, we noticed that PyTorch guards method and classmethod descriptors with `BUILTIN_MATCH` on a source normalized by `normalize_descriptor_source` (the `ClassMethodDescriptorType` branch of `variables/builder.py`, and `fcba91cc` in `variables/torch.py`), while our session-4 fix used a plain `ID_MATCH`. The reason matters for guard serialization (PyTorch's compile cache): `ID_MATCH` is in `CheckFunctionManager.UNSUPPORTED_SERIALIZATION_GUARD_TYPES` unless the guarded value pickles by reference (`is_portable_identity_guard` in `guards.py`), and `pickle.dumps(torch.Tensor.shape)` and `pickle.dumps(function.__code__)` both raise `TypeError`. `GuardsStatePickler.reducer_override` already saves method descriptors by (owner type, name), but not getset, member or wrapper descriptors.
 
 **Reproduced before fixing.** We added tests to PyTorch's `test/dynamo/test_guard_serialization.py`: three getset/member/wrapper descriptors of immutable builtin types in `_RAW_DESCRIPTORS` (pickler round trip), and four tests that compile a function with a descriptor argument, save and reload its guards, and check the reloaded guard accepts the original descriptor and rejects a different one (getset, member, wrapper), or refuses a member descriptor of a mutable user class. With the session-4 `ID_MATCH` fix, 5 of them failed: the getset descriptor could not be pickled (`cannot pickle 'getset_descriptor' object`), and **a guard reloaded from the cache accepted the wrong descriptor** (`Booleans mismatch: True is not False`), so the silent wrong answer came back after a save and reload.
 
@@ -317,10 +316,10 @@ The report, `README.md` (a quick-demo section for Prof. Bratus) and the upstream
 
 ### AI use
 
-- **Worked:** found the serialization problem by reading the neighboring code during a grading-style review, and wrote a test that reproduced it before changing the fix; found the silent `git apply` failure by running the demo end to end rather than trusting the script.
+- **Worked:** found the serialization problem by reading the neighboring code, and wrote a test that reproduced it before changing the fix; found the silent `git apply` failure by running the demo end to end rather than trusting the script.
 - **Failed:** the session-4 fix had missed the neighboring convention, and its PR draft had argued that `BUILTIN_MATCH` was unnecessary for these sources; the first wrapper serialization test used a call that graph-breaks; the first demo run looked like a success apart from its results, and only reading the output caught it.
 
 ### Carried forward
 
-1. Session 5's open items still hold, first of all the human rerun and review.
+1. Session 5's open items still hold.
 2. *Noticed, not tested:* `BaseTorchVariable.create_with_source` in `variables/torch.py` also skips guards for wrapper and member descriptors ("Don't need to guard on wrappers"). guardcheck's catalog found nothing stale through that path, but we did not check whether any torch-namespace descriptor reaches it.

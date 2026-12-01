@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Guard-soundness tests: compiled results must equal eager for a, b, a.
 
 Covers the families the proposal named: captured functions, method

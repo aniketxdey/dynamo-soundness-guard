@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Cost of the added descriptor guards.
 
 For each workload, compile once and then measure, on the cache-hit path:

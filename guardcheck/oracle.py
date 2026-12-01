@@ -1,4 +1,4 @@
-# AI-assisted: written with Claude Code (Claude Opus 5.5), reviewed by the team.
+# AI-assisted: written with Claude Code (Claude Opus 5.5).
 """The differential oracle.
 
 For a case (a, b, body) and a channel, run the sequence a, b, a eagerly and
