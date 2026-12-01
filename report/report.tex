@@ -104,14 +104,14 @@ We ran all 574 case-channel combinations on three builds: \textbf{stable} (PyTor
 \begin{table}[t]\centering\small
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
-build & stale cases (of 82) & stale runs (of 574) & recompiled runs & compiled frames\\
+Build & Stale Cases (of 82) & Stale Runs (of 574) & Recompiled Runs & Compiled Frames\\
 \midrule
-stable 2.15.0 & 48 & 336 & 98 & 611\\
-nightly & 27 & 189 & 287 & 814\\
-patched & \textbf{3} & \textbf{21} & 476 & 1003\\
+PyTorch 2.15.0 & 48 & 336 & 98 & 611\\
+Nightly 2026-11-28 & 27 & 189 & 287 & 814\\
+Nightly with Fix & \textbf{3} & \textbf{21} & 476 & 1003\\
 \bottomrule
 \end{tabular}
-\caption{guardcheck results. A stale run is a wrong answer from a reused graph.}
+\caption{Results of guardcheck on each build. A stale run is one in which a reused compiled graph returned a result that differs from eager execution.}
 \label{tab:matrix}
 \end{table}
 

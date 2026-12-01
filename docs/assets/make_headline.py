@@ -22,21 +22,21 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 BUILDS = [
     ("stable", "PyTorch 2.15.0"),
-    ("nightly", "nightly 2026-11-28"),
-    ("patched", "nightly + our fix"),
+    ("nightly", "Nightly 2026-11-28"),
+    ("patched", "Nightly with Fix"),
 ]
 # Validated categorical slots 1-3 (blue, orange, aqua); text stays in neutral ink.
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 SURFACE, INK, INK_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 
 GROUPS = [
-    ("member descriptor\n(__slots__ fields)", {"member_descriptor"}),
-    ("getset descriptor\n(Tensor.shape)", {"getset_descriptor"}),
-    ("wrapper descriptor\n(int.__add__)", {"wrapper_descriptor"}),
-    ("method descriptor\n(Tensor.add, #197811)", {"method_descriptor"}),
-    ("other descriptor kinds", {"classmethod_descriptor", "method-wrapper"}),
-    ("v is K across sources\n(known issue #196173)", {"property", "tuplegetter", "user_object"}),
-    ("all other kinds", None),
+    ("Member Descriptor\n(__slots__ fields)", {"member_descriptor"}),
+    ("Getset Descriptor\n(Tensor.shape)", {"getset_descriptor"}),
+    ("Wrapper Descriptor\n(int.__add__)", {"wrapper_descriptor"}),
+    ("Method Descriptor\n(Tensor.add, Issue #197811)", {"method_descriptor"}),
+    ("Other Descriptors\n(classmethod, method-wrapper)", {"classmethod_descriptor", "method-wrapper"}),
+    ("Cross-Source Identity\n(Issue #196173)", {"property", "tuplegetter", "user_object"}),
+    ("All Other Kinds", None),
 ]
 
 
@@ -66,26 +66,27 @@ def main() -> None:
     n, h = len(GROUPS), 0.26
     for b, ((_, label), color) in enumerate(zip(BUILDS, COLORS, strict=True)):
         ys = [g + (b - 1) * (h + 0.02) for g in range(n)]
-        bars = ax.barh(ys, counts[b], height=h, color=color, label=f"{label}: {totals[b]} cases", zorder=3)
+        bars = ax.barh(ys, counts[b], height=h, color=color, label=f"{label} ({totals[b]})", zorder=3)
         for bar, v in zip(bars, counts[b], strict=True):
             ax.text(bar.get_width() + 0.15, bar.get_y() + h / 2, str(v), va="center", fontsize=9, color=INK_2)
     ax.set_yticks(range(n), [g for g, _ in GROUPS], color=INK, fontsize=10)
     ax.invert_yaxis()
-    ax.set_xlabel("cases where the compiled function returns a wrong answer (of 82)", color=INK_2)
+    ax.set_xlabel("Cases with Incorrect Compiled Output", color=INK_2)
     ax.xaxis.grid(True, color=GRID, zorder=0)
     ax.tick_params(axis="x", colors=INK_2)
     ax.tick_params(axis="y", length=0)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(GRID)
-    ax.legend(loc="lower right", frameon=False, fontsize=10, labelcolor=INK)
+    leg = ax.legend(loc="lower right", frameon=False, fontsize=10, labelcolor=INK, title="Build (Total Cases)", alignment="left")
+    leg.get_title().set_color(INK_2)
     fig.suptitle(
-        "guardcheck: wrong answers from torch.compile, by kind of value", x=0.015, ha="left", fontsize=14, color=INK
+        "Incorrect torch.compile Results by Object Kind", x=0.015, ha="left", fontsize=14, color=INK
     )
     fig.text(
         0.015,
         0.905,
-        "82 cases, each run through 7 ways of reaching a compiled function; CPU, backend='eager'.",
+        "guardcheck: 82 cases, each delivered through 7 channels. CPU, eager backend.",
         ha="left",
         fontsize=10,
         color=INK_2,

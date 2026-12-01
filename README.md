@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/headline.png" alt="Bar chart of cases where torch.compile returns a wrong answer, by object kind, on three builds: PyTorch 2.15.0 has 48 such cases, the 2026-11-28 nightly has 27 (all getset, member and wrapper descriptors apart from three cases of a known issue), and the nightly with our fix has 3." width="900">
+  <img src="docs/assets/headline.png" alt="Incorrect torch.compile Results by Object Kind: a bar chart of guardcheck cases with incorrect compiled output on three builds. PyTorch 2.15.0 has 48, the 2026-11-28 nightly has 27 (all getset, member and wrapper descriptors apart from three cases of issue #196173), and the nightly with our fix has 3." width="900">
 </p>
 
 # Missing guards in `torch.compile`
@@ -67,13 +67,13 @@ Two places in Dynamo skip the guard for these descriptors, both with a comment s
 
 The fix ([`upstream/0001-dynamo-guard-getset-member-wrapper-descriptors.patch`](upstream/0001-dynamo-guard-getset-member-wrapper-descriptors.patch), about 25 lines of code in three files) guards getset, member and wrapper descriptors the same way PyTorch already guards method descriptors. Our first version used a plain identity guard. Checking it against the surrounding code showed that guard could not be saved by PyTorch's compile cache, because getset descriptors cannot be pickled, and a test confirmed that a reloaded guard then accepted the wrong descriptor. The final version uses `BUILTIN_MATCH` and teaches the cache's pickler to save these descriptors by owner type and name. We also built and rejected a design that guards each use of a descriptor lazily: it left `is` comparisons wrong, because Dynamo evaluates `is` without consulting the descriptor.
 
-| check | nightly | nightly + fix |
+| Check | Nightly | Nightly with Fix |
 |---|---|---|
 | guardcheck, 82 cases | 27 wrong | 3 wrong (all #196173) |
-| our 23 new PyTorch tests (16 guard, 7 serialization) | 18 fail | all pass |
-| 14 PyTorch dynamo test files, 3 runs of 3,494 tests | pre-existing flaky failures only, apart from the new tests | all 3,453 non-skipped tests pass in 2 runs; the same pre-existing flaky test fails in 1 |
-| guard check time with a descriptor input | 275 and 308 ns | 293 and 322 ns, within measurement noise |
-| project test suite (`tests/`, 51 tests) | 35 pass, 16 expected failures | 51 pass |
+| Our 23 new PyTorch tests (16 guard, 7 serialization) | 18 fail | All pass |
+| 14 PyTorch dynamo test files, 3 runs of 3,494 tests | Pre-existing flaky failures only, apart from the new tests | All 3,453 non-skipped tests pass in 2 runs; the same pre-existing flaky test fails in 1 |
+| Guard check time with a descriptor input | 275 and 308 ns | 293 and 322 ns, within measurement noise |
+| Project test suite (`tests/`, 51 tests) | 35 pass, 16 expected failures | 51 pass |
 
 The flaky failures are three `test_recompiles.py` tests that fail on the unpatched nightly too. They depend on test order, and we reduced them to a two-test reproducer (see [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md), session 4). The report explains the root cause, the rejected design and the benchmark in detail.
 
@@ -83,16 +83,16 @@ Everything was measured on one Mac, on CPU, with Python 3.13 and the `eager` bac
 
 ## Repository layout
 
-| path | contents |
+| Path | Contents |
 |---|---|
-| `guardcheck/` | the tool: case catalog, delivery channels, the comparison oracle, reports, and the command-line interface |
-| `tests/` | project test suite; tests whose fix a build lacks are marked as expected failures, so it passes on every build |
-| `examples/` | the model-shaped wrong-loss example |
-| `bench/` | guard overhead benchmark |
-| `upstream/` | the patch against PyTorch main and drafts of the issue, comment and pull request |
-| `results/` | every measurement in the report and this README |
+| `guardcheck/` | The tool: case catalog, delivery channels, the comparison oracle, reports, and the command-line interface |
+| `tests/` | Project test suite; tests whose fix a build lacks are marked as expected failures, so it passes on every build |
+| `examples/` | The model-shaped wrong-loss example |
+| `bench/` | Guard overhead benchmark |
+| `upstream/` | The patch against PyTorch main and drafts of the issue, comment and pull request |
+| `results/` | Every measurement in the report and this README |
 | `docs/` | `PROJECT_LOG.md`, a session-by-session record of the work and of AI use; the course rules; the headline chart and the script that draws it |
-| `research/` | the first probe scripts and the rejected design-2 prototype |
+| `research/` | The first probe scripts and the rejected design-2 prototype |
 | `scripts/` | `quickstart.sh` (one-install demo), `setup_envs.sh` (all four environments), `reproduce.sh` (regenerate `results/`) |
 
 ## Full setup and reproduction
@@ -123,13 +123,13 @@ SKIP_PYTORCH_TESTS=1 scripts/reproduce.sh
 
 The headline chart is drawn from the committed results by `python3 docs/assets/make_headline.py` (needs matplotlib).
 
-| guardcheck command | does |
+| Command | Description |
 |---|---|
-| `list` | the case catalog |
-| `env` | the PyTorch version, and which descriptor fixes the build has, detected by behavior |
-| `run [--case GLOB] [--kind K] [--channel C] [--json F] [--markdown F]` | the full matrix; exits 1 if any run returns a wrong answer |
-| `explain CASE [--channel C]` | one run in detail: verdict, reuse or recompile, guards on the value, the guard that failed, results |
-| `diff BEFORE.json AFTER.json` | cases fixed or broken between two builds, unneeded recompiles, compile counts |
+| `list` | The case catalog |
+| `env` | The PyTorch version, and which descriptor fixes the build has, detected by behavior |
+| `run [--case GLOB] [--kind K] [--channel C] [--json F] [--markdown F]` | The full matrix; exits 1 if any run returns a wrong answer |
+| `explain CASE [--channel C]` | One run in detail: verdict, reuse or recompile, guards on the value, the guard that failed, results |
+| `diff BEFORE.json AFTER.json` | Cases fixed or broken between two builds, unneeded recompiles, compile counts |
 
 A run's verdict is **STALE** (wrong answer: a missing guard), RECOMPILED (a guard on the value failed and Dynamo recompiled), RUNTIME (the compiled code reads the value at run time, so one compilation is correct for both), GRAPH_BREAK (Dynamo ran part of the function in plain Python), VACUOUS (the two values give the same answer, so the case proves nothing) or ERROR.
 
