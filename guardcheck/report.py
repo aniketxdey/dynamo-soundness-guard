@@ -120,9 +120,11 @@ def explain(o: Observation) -> str:
 def diff(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Compare two ``run --json`` files run by run.
 
-    A case is *fixed* when it was STALE before and sound after, *broken* when
-    the reverse holds, and a run is a *spurious recompile* when it was RUNTIME
-    before (one entry was correct for both values) and RECOMPILED after.
+    A case is *fixed* when it was STALE before and sound after, and *broken*
+    when it is STALE after and was anything else before, including an ERROR: a
+    crash that becomes a silent wrong answer is a regression too. A run is a
+    *spurious recompile* when it was RUNTIME before (one entry was correct for
+    both values) and RECOMPILED after.
     """
     key = lambda o: (o["case"], o["channel"])  # noqa: E731
     b = {key(o): o for o in before["observations"]}
@@ -137,7 +139,7 @@ def diff(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, dict[str, 
         transitions[(vb, va)] += 1
         if vb == "STALE" and va in sound:
             fixed[k[0]].add(k[1])
-        if vb in sound and va == "STALE":
+        if vb != "STALE" and va == "STALE":
             broken[k[0]].add(k[1])
         if vb == "RUNTIME" and va == "RECOMPILED":
             spurious.append(k)

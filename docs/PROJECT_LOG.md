@@ -19,7 +19,7 @@ This log records the work session by session: what we set out to do, what we did
 
 ---
 
-## Session 1. Sunday, Nov 29 (evening): gut check of the proposal
+## Session 1. Thursday, Nov 26: gut check of the proposal
 
 **Goal.** Before writing any code, check every claim in the proposal against the current state of PyTorch and decide whether to pivot.
 
@@ -82,7 +82,7 @@ Pivot, without abandoning the proposal: the method-descriptor case is fixed, so 
 
 ---
 
-## Session 2. Monday, Nov 30 (part 1 of 4): nightly check and root cause
+## Session 2. Friday, Nov 27: nightly check and root cause
 
 **Goal.** Settle session 1's open question on a real nightly, then find the exact lines responsible.
 
@@ -125,7 +125,7 @@ Build the tool (part 2) so the fix can be measured case by case rather than prob
 
 ---
 
-## Session 3. Monday, Nov 30 (part 2 of 4): the tool, `guardcheck`
+## Session 3. Saturday, Nov 28: the tool, `guardcheck`
 
 **Goal.** Replace ad-hoc probes with a differential tester that explains *why* each result happened: the instrumentation tool from the proposal.
 
@@ -166,7 +166,7 @@ The matrix gives the fix a precise target: 27 stale cases on nightly, 24 of them
 
 ---
 
-## Session 4. Monday, Nov 30 (part 3 of 4): the fix, two designs, and PyTorch's tests
+## Session 4. Sunday, Nov 29: the fix, two designs, and PyTorch's tests
 
 **Goal.** Write the narrowest complete fix, choose between the two candidate designs by experiment, and show it breaks nothing in PyTorch's own tests.
 
@@ -225,7 +225,7 @@ Measure what the fix costs, and show the bug matters in model code.
 
 ---
 
-## Session 5. Monday, Nov 30 (part 4 of 4): evaluation, write-up and release
+## Session 5. Monday, Nov 30: evaluation, write-up and release
 
 **Goal.** Finish the proposal's evaluation (overhead, ML example), write the report and upstream drafts, and publish the repository.
 
@@ -263,7 +263,7 @@ Example B uses a real feature (slotted dataclass fields are member descriptors),
 
 ### Open at the end of the day
 
-1. Post `upstream/comment_197811.md`, then `upstream/issue_descriptor_guards.md`; open the PR only after a maintainer labels the issue `actionable`. The patch targets the Nov 28 nightly and may need rebasing.
+1. Post `upstream/comment_197811.md`, then `upstream/issue_descriptor_guards.md`; open the PR only after a maintainer labels the issue `actionable`. The patch targets the nightly and may need rebasing.
 2. Root cause of the pre-existing `test_recompiles` order dependence (reproducer in session 4).
 3. Toward a paper: generate cases from Dynamo's tracker classes instead of by hand, add oracles for mutation between calls (the class of #196173 and the `__code__` flake), and run continuously against nightlies to count real bugs found.
 
@@ -323,3 +323,24 @@ The report, `README.md` (a quick-demo section for Prof. Bratus) and the upstream
 
 1. Session 5's open items still hold.
 2. *Noticed, not tested:* `BaseTorchVariable.create_with_source` in `variables/torch.py` also skips guards for wrapper and member descriptors ("Don't need to guard on wrappers"). guardcheck's catalog found nothing stale through that path, but we did not check whether any torch-namespace descriptor reaches it.
+
+---
+
+## Session 7. Tuesday, Dec 1: auditing the code before submission
+
+**Goal.** Read the tool, scripts, benchmark and tests once more for silent bugs, and check that every committed result still matches the code that produced it.
+
+**What still held.** The project suite passes on every build (stable 30 passed and 21 expected failures, nightly 35 and 16, patched 51). The patch in `upstream/` is byte-identical to `git diff` in the PyTorch checkout. In the saved matrices no run is VACUOUS while compiled and eager disagree, no rendered result contains a memory address, no case is stale in some channels and sound in others, and the only ERROR runs are the seven `member_descriptor.set.slots` runs on stable (the known Dynamo crash). The loss example is WRONG on stable (A) and nightly (B) and correct on patched.
+
+**A silent bug in `guardcheck diff`.** It counted a case as *broken* only when it went from a sound verdict to STALE. `member_descriptor.set.slots` goes from ERROR on stable to STALE on nightly, so `results/diffs/stable_to_nightly.json` listed one broken case although the report names two regressions; we had found the second by reading the matrices. `guardcheck/report.py` now counts any change to STALE as broken, `tests/test_guardcheck.py::test_diff_counts_every_change_to_stale_as_broken` covers it, and both diff files were regenerated: stable → nightly now lists `member_descriptor.eq.slots` and `member_descriptor.set.slots`; nightly → patched is unchanged (24 fixed, 0 broken).
+
+**Smaller fixes.** `scripts/reproduce.sh` ran PyTorch's tests once into `latest_*.txt`, while the reported numbers come from three runs per build; it now writes `run{1,2,3}_{nightly,patched}.txt` itself. The RECOMPILED docstring in `guardcheck/oracle.py` claimed a guard *on the value* failed, which the classifier does not check; it now says a guard failed and points to `recompile_reasons`. `research/` (the session-1 probes and the design-2 patcher, kept as run) is excluded from ruff, and `docs/assets/make_headline.py` was formatted; the chart it draws is byte-identical.
+
+### AI use
+
+- **Worked:** checked the saved results against each verdict's definition instead of rereading the code, which is how the diff gap showed up.
+- **Failed:** the gap had been there since session 3; the model wrote the second regression into the report by hand without noticing that its own tool did not report it.
+
+### Carried forward
+
+Unchanged from session 6.

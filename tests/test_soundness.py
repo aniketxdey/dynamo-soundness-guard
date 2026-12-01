@@ -1,9 +1,8 @@
 # AI-assisted: written with Claude Code (Claude Opus 5.5).
 """Guard-soundness tests: compiled results must equal eager for a, b, a.
 
-Covers the families the proposal named: captured functions, method
-descriptors, getset and member descriptors, mutated closure cells, and
-repeated calls. CPU only, ``backend="eager"`` through a compile counter.
+Covers captured functions, method descriptors, getset and member descriptors,
+mutated closure cells, and repeated calls. CPU only, ``backend="eager"`` through a compile counter.
 Each test also checks the number of compiled frames, so a fix that is correct
 but recompiles on every call would fail too.
 """

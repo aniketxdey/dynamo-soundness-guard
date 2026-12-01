@@ -72,5 +72,5 @@ say "Project test suite on the fixed build"
 "$ENV/bin/python" -m pytest -q -p no:cacheprovider tests | tail -1
 
 echo
-echo "Full results for all builds are in results/; the report is report.pdf."
+echo "Full results for all builds are in results/; the report is the PDF in the repository root."
 echo "Delete the environment with: scripts/quickstart.sh --clean"

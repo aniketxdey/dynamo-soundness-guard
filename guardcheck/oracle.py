@@ -18,7 +18,8 @@ ERROR       eager or compiled raised.
 VACUOUS     eager gives equal results for a and b, so the pair cannot show
             staleness. Not a finding either way.
 GRAPH_BREAK correct, but Dynamo fell back to Python for part of the frame.
-RECOMPILED  correct; the call with b recompiled and a guard on the value failed.
+RECOMPILED  correct; the call with b compiled a new frame because a guard
+            failed (``recompile_reasons`` says which).
 RUNTIME     correct with no recompile and no graph break: the compiled code
             reads the value at run time, so one entry serves both.
 """

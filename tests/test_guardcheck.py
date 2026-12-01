@@ -99,3 +99,21 @@ def test_cli_run_writes_json(tmp_path, capsys):
 def test_cli_exit_status_flags_stale(capsys):
     code = main(["run", "--case", "member_descriptor.get.slots", "--channel", "arg", "--quiet"])
     assert code == (0 if ENV["guards_getset_member_descriptors"] else 1)
+
+
+def _run(verdicts):
+    obs = [
+        {"case": c, "channel": "arg", "verdict": v, "frames_after_each_call": [1, 1, 1]} for c, v in verdicts.items()
+    ]
+    return {"env": {"torch": "x"}, "observations": obs}
+
+
+def test_diff_counts_every_change_to_stale_as_broken():
+    from guardcheck.report import diff
+
+    before = _run({"crash": "ERROR", "fallback": "GRAPH_BREAK", "fixed": "STALE", "same": "STALE"})
+    after = _run({"crash": "STALE", "fallback": "STALE", "fixed": "RECOMPILED", "same": "STALE"})
+    _, stats = diff(before, after)
+    # a crash that becomes a wrong answer is a regression, like a correct case that does
+    assert stats["broken_cases"] == ["crash", "fallback"]
+    assert stats["fixed_cases"] == ["fixed"]

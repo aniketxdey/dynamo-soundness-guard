@@ -26,13 +26,12 @@ addopts = "-p no:cacheprovider"
 
 [tool.ruff]
 line-length = 120
+# research/ keeps the session-1 probes and the rejected design-2 patcher exactly
+# as they were run; they are not part of the tool.
+extend-exclude = ["research"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["guardcheck", "conftest"]
-
-[tool.ruff.lint.per-file-ignores]
-# String templates that must match PyTorch source text exactly.
-"research/design2/apply_design2.py" = ["E501"]

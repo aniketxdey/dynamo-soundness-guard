@@ -2,10 +2,11 @@
 # AI-assisted: written with Claude Code (Claude Opus 5.5).
 #
 # Regenerate every result in results/ from the environments built by
-# scripts/setup_envs.sh. Takes about 15 minutes on a 10-core laptop, most of it
-# in the PyTorch test comparison (skip it with SKIP_PYTORCH_TESTS=1; it needs a
-# PyTorch checkout at the nightly's commit in $PYTORCH_SRC with
-# upstream/0001-*.patch applied, see README).
+# scripts/setup_envs.sh. Takes about 20 minutes on a 10-core laptop, most of it
+# in the PyTorch test comparison, which runs three times per build because some
+# of those tests depend on test order. Skip it with SKIP_PYTORCH_TESTS=1; it
+# needs a PyTorch checkout at the nightly's commit in $PYTORCH_SRC with
+# upstream/0001-*.patch applied (see README).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 R=results
@@ -38,16 +39,19 @@ done
 .venv-patched/bin/python bench/summarize_overhead.py "$R/overhead"
 
 if [[ "${SKIP_PYTORCH_TESTS:-0}" != 1 ]]; then
-  echo "== PyTorch dynamo tests, nightly vs patched"
+  echo "== PyTorch dynamo tests, nightly vs patched, 3 runs each"
   : "${PYTORCH_SRC:?set PYTORCH_SRC to a PyTorch checkout at the nightly commit}"
   FILES=(test_functions.py test_subclasses.py test_misc.py test_guard_serialization.py test_guard_manager.py
          test_recompiles.py test_tp_getattro.py test_tp_setattro.py test_tp_slots.py test_user_defined_object.py
          test_repros.py test_guard_exclusion.py test_skip_guard_eval_unsafe.py test_precompile_package.py)
   mkdir -p "$R/pytorch_tests"
-  for env in nightly patched; do
-    (cd "$PYTORCH_SRC/test/dynamo" && "$OLDPWD/.venv-$env/bin/python" -m pytest -c /dev/null --rootdir . \
-      -p no:cacheprovider -p no:warnings -n 5 -q -rf --tb=line --timeout=900 "${FILES[@]}" 2>&1 \
-      | grep -E "^FAILED|^=+ .*(passed|failed)|^[0-9]+ (passed|failed)") > "$R/pytorch_tests/latest_$env.txt" || true
-    tail -1 "$R/pytorch_tests/latest_$env.txt"
+  for run in 1 2 3; do
+    for env in nightly patched; do
+      out="$R/pytorch_tests/run${run}_$env.txt"
+      (cd "$PYTORCH_SRC/test/dynamo" && "$OLDPWD/.venv-$env/bin/python" -m pytest -c /dev/null --rootdir . \
+        -p no:cacheprovider -p no:warnings -n 5 -q -rf --tb=line --timeout=900 "${FILES[@]}" 2>&1 \
+        | grep -E "^FAILED|^=+ .*(passed|failed)|^[0-9]+ (passed|failed)") > "$out" || true
+      printf 'run %s %-8s ' "$run" "$env"; tail -1 "$out"
+    done
   done
 fi

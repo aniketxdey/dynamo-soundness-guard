@@ -147,12 +147,23 @@ def main() -> None:
         t.set_color(INK)
 
     fig.text(
-        0.015, 0.955, "Incorrect torch.compile Results by Object Kind",
-        ha="left", va="top", fontsize=17, fontweight="bold", color=INK,
+        0.015,
+        0.955,
+        "Incorrect torch.compile Results by Object Kind",
+        ha="left",
+        va="top",
+        fontsize=17,
+        fontweight="bold",
+        color=INK,
     )
     fig.text(
-        0.015, 0.895, "Number of guardcheck cases (of 82) whose compiled output differs from eager execution",
-        ha="left", va="top", fontsize=12, color=INK_2,
+        0.015,
+        0.895,
+        "Number of guardcheck cases (of 82) whose compiled output differs from eager execution",
+        ha="left",
+        va="top",
+        fontsize=12,
+        color=INK_2,
     )
     out = ROOT / "docs/assets/headline.png"
     fig.savefig(out, facecolor=SURFACE)
