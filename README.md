@@ -15,9 +15,7 @@
 
 This repo contains **guardcheck**, a differential tester that finds these errors by calling a compiled function with two values that must not share a cache entry, comparing each result with ordinary Python, and reporting which guards were installed and which one failed. With it we found that TorchDynamo never guards Python's getset, member and wrapper descriptors, because of one false assumption: that a descriptor's identity changes between lookups. **We propose a 25-line fix to TorchDynamo**, with 23 regression tests, that guards these descriptors the way PyTorch already guards method descriptors.
 
-With the fix, cases with wrong answers fall from 27 to 3 and every descriptor case is correct. The guards survive saving and reloading the compile cache, PyTorch's existing dynamo tests still pass, and the added cost is within measurement noise.
-
-The project started from PyTorch issue [#197811](https://github.com/pytorch/pytorch/issues/197811).
+With the fix, cases with wrong answers fall from 27 to 3 and every descriptor case is correct. The guards survive saving and reloading the compile cache, PyTorch's existing dynamo tests still pass, and the added cost is within measurement noise. 
 
 ## Quick Usage for Grading
 
