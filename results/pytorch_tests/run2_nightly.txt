@@ -1,18 +1,19 @@
-# Trimmed log: FAILED lines and the final summary only.
-FAILED [0.0189s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_dict_key
-FAILED [0.0233s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_eq
-FAILED [0.0194s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_hash
-FAILED [0.0208s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_is
-FAILED [0.0226s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_name
-FAILED [0.0176s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_dict_key
-FAILED [0.0184s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_hash
-FAILED [0.0191s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_is
-FAILED [0.0203s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_repr
-FAILED [0.0209s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_get
-FAILED [0.0182s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_getattr_by_name
-FAILED [0.0175s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_is
-FAILED [0.0173s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_name
-FAILED [0.0361s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method___call___mutation_code
-FAILED [0.0274s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method_forward_mutation_code
-FAILED [0.0248s] test_recompiles.py::RecompileTests::test_nn_module_method_mutation_recompiles_method_helper_mutation_code
-= 16 failed, 3430 passed, 10 skipped, 31 xfailed, 127 subtests passed in 76.66s (0:01:16) =
+FAILED [0.0258s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_dict_key
+FAILED [0.0350s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_eq
+FAILED [0.0294s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_hash
+FAILED [0.0299s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_is
+FAILED [0.0308s] test_functions.py::FunctionTests::test_getset_descriptor_guard_use_name
+FAILED [0.0281s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_dict_key
+FAILED [0.0259s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_hash
+FAILED [0.0226s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_is
+FAILED [0.0226s] test_functions.py::FunctionTests::test_wrapper_descriptor_guard_use_repr
+FAILED [0.0278s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_get
+FAILED [0.0225s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_getattr_by_name
+FAILED [0.0254s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_is
+FAILED [0.0246s] test_functions.py::FunctionTests::test_member_descriptor_guard_use_name
+FAILED [0.0058s] test_guard_serialization.py::TestGuardsStatePickler::test_raw_descriptors_require_an_immutable_owner_descriptor4
+FAILED [0.0359s] test_guard_serialization.py::TestGuardSerialization::test_member_descriptor_guard
+FAILED [0.0352s] test_guard_serialization.py::TestGuardSerialization::test_member_descriptor_of_mutable_owner_is_refused
+FAILED [0.0375s] test_guard_serialization.py::TestGuardSerialization::test_wrapper_descriptor_guard
+FAILED [0.0297s] test_guard_serialization.py::TestGuardSerialization::test_getset_descriptor_guard
+18 failed, 3435 passed, 10 skipped, 31 xfailed, 127 subtests passed in 75.40s (0:01:15)

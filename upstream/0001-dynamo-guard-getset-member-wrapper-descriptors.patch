@@ -93,11 +93,104 @@ index e8d4006..f32262a 100644
      def test_unbound_method_descriptor_call(self):
          # list.count read off the type inside the frame is a method_descriptor;
          # calling it runs the C method even when the receiver's class overrides
+diff --git a/test/dynamo/test_guard_serialization.py b/test/dynamo/test_guard_serialization.py
+index 36953a5..5d49dea 100644
+--- a/test/dynamo/test_guard_serialization.py
++++ b/test/dynamo/test_guard_serialization.py
+@@ -1564,6 +1564,12 @@ _RAW_DESCRIPTORS = [
+ _generic_class_getitem = typing.Generic.__dict__["__class_getitem__"]
+ if isinstance(_generic_class_getitem, types.ClassMethodDescriptorType):
+     _RAW_DESCRIPTORS.append(_generic_class_getitem)
++# getset, member and wrapper descriptors of immutable builtin types
++_RAW_DESCRIPTORS += [
++    int.__dict__["real"],
++    slice.__dict__["start"],
++    int.__dict__["__add__"],
++]
+ 
+ 
+ class _ODictSubclass(collections.OrderedDict):
+@@ -5671,6 +5677,43 @@ class TestGuardSerialization(TestGuardSerializationBase):
+         finally:
+             builtins_dict["getattr"] = getattr_original
+ 
++    def _check_descriptor_guard_serialization(self, fn, a, b):
++        x = torch.randn(3)
++        ref, loaded = self._test_serialization("BUILTIN_MATCH", fn, x, a)
++        self._test_check_fn(ref, loaded, {"x": x, "d": a}, True)
++        self._test_check_fn(ref, loaded, {"x": x, "d": b}, False)
++
++    def test_getset_descriptor_guard(self):
++        def fn(x, d):
++            return x + len(d.__name__)
++
++        self._check_descriptor_guard_serialization(
++            fn, torch.Tensor.shape, torch.Tensor.ndim
++        )
++
++    def test_member_descriptor_guard(self):
++        def fn(x, d):
++            return x + len(d.__name__)
++
++        self._check_descriptor_guard_serialization(
++            fn, slice.__dict__["start"], slice.__dict__["stop"]
++        )
++
++    def test_wrapper_descriptor_guard(self):
++        def fn(x, d):
++            return x + (1 if d is int.__add__ else 2)
++
++        self._check_descriptor_guard_serialization(fn, int.__add__, int.__mul__)
++
++    def test_member_descriptor_of_mutable_owner_is_refused(self):
++        def fn(x, d):
++            return x + len(d.__name__)
++
++        with self.assertRaisesRegex(PackageError, "mutable owner"):
++            self._test_serialization(
++                "BUILTIN_MATCH", fn, torch.randn(3), _ODictSubclass.__dict__["slot"]
++            )
++
+     def test_skipped_objects(self):
+         def foo():
+             pass
+diff --git a/torch/_dynamo/guards.py b/torch/_dynamo/guards.py
+index f526a20..6e2c73b 100644
+--- a/torch/_dynamo/guards.py
++++ b/torch/_dynamo/guards.py
+@@ -5574,7 +5574,14 @@ class GuardsStatePickler(FunctionPicklerBase):
+             return type(self)._unpickle_mapping_proxy, (obj.copy(),)
+ 
+         elif isinstance(
+-            obj, (types.MethodDescriptorType, types.ClassMethodDescriptorType)
++            obj,
++            (
++                types.MethodDescriptorType,
++                types.ClassMethodDescriptorType,
++                types.GetSetDescriptorType,
++                types.MemberDescriptorType,
++                types.WrapperDescriptorType,
++            ),
+         ):
+             owner = obj.__objclass__
+             flags = type.__dict__["__flags__"].__get__(owner, type(owner))
 diff --git a/torch/_dynamo/variables/builder.py b/torch/_dynamo/variables/builder.py
-index 44cb6d2..46a438c 100644
+index 44cb6d2..528955b 100644
 --- a/torch/_dynamo/variables/builder.py
 +++ b/torch/_dynamo/variables/builder.py
-@@ -2379,16 +2379,17 @@ class VariableBuilder:
+@@ -698,7 +698,10 @@ def bound_builtin_method_descriptor(value: Any) -> Any | None:
+ def normalize_descriptor_source(
+     tx: "InstructionTranslatorBase",
+     source: Source,
+-    descriptor: types.ClassMethodDescriptorType | types.MethodDescriptorType,
++    descriptor: types.ClassMethodDescriptorType
++    | types.MethodDescriptorType
++    | types.GetSetDescriptorType
++    | types.MemberDescriptorType,
+ ) -> Source:
+     if not isinstance(source, (DictGetItemSource, GetItemSource)) or not isinstance(
+         source.index, str
+@@ -2379,16 +2382,18 @@ class VariableBuilder:
              source = normalize_descriptor_source(self.tx, self.get_source(), value)
              install_guard(source.make_guard(GuardBuilder.BUILTIN_MATCH))
              return ClassMethodDescriptorVariable(value, source=source)
@@ -117,16 +210,17 @@ index 44cb6d2..46a438c 100644
 +            # A descriptor lives in its owner's type dict, so lookups return the
 +            # same object. Tracing constant-folds its name, identity and the
 +            # field it reads, so a sourced descriptor needs an identity guard.
-+            if not is_constant_source(self.source):
-+                self.install_guards(GuardBuilder.ID_MATCH)
++            source = normalize_descriptor_source(self.tx, self.get_source(), value)
++            if not is_constant_source(source):
++                install_guard(source.make_guard(GuardBuilder.BUILTIN_MATCH))
 +            if isinstance(value, types.GetSetDescriptorType):
-+                return GetSetDescriptorVariable(value, source=self.source)
-+            return MemberDescriptorVariable(value, source=self.source)
++                return GetSetDescriptorVariable(value, source=source)
++            return MemberDescriptorVariable(value, source=source)
          elif type(value) is property:
              self.install_guards(GuardBuilder.TYPE_MATCH)
              result = PropertyVariable(value, source=self.source)
 diff --git a/torch/_dynamo/variables/functions.py b/torch/_dynamo/variables/functions.py
-index bcf6592..42a9f88 100644
+index bcf6592..54de144 100644
 --- a/torch/_dynamo/variables/functions.py
 +++ b/torch/_dynamo/variables/functions.py
 @@ -2928,10 +2928,14 @@ class SkipFunctionVariable(VariableTracker):
@@ -143,7 +237,7 @@ index bcf6592..42a9f88 100644
 +        elif is_wrapper_or_member_descriptor(value):
 +            # A descriptor lives in its owner's type dict, so lookups return the
 +            # same object, and tracing constant-folds its identity.
-+            install_guard(source.make_guard(GuardBuilder.ID_MATCH))
++            install_guard(source.make_guard(GuardBuilder.BUILTIN_MATCH))
 +        else:
              install_guard(source.make_guard(GuardBuilder.CLOSURE_MATCH))
          return cls(value, source=source)

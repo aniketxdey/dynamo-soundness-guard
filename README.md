@@ -8,7 +8,7 @@ TorchDynamo caches compiled graphs per code object and uses *guards* to decide w
 
 - #197811 is fixed on main (commit fcba91cc) but still ships in torch 2.15.0, and it was never closure-specific: the verdict is identical through seven ways a value can reach a frame.
 - On the current nightly, **getset, member and wrapper descriptors** are still unguarded. One of these (`member_descriptor ==`) regressed after 2.15.0. In a model-shaped example the nightly weights a KL loss term by 1.0 instead of 0.05 with no warning.
-- The cause is two code paths that skip the guard on the premise that descriptor identity is unstable. We measured it stable for all 5,915 descriptors in a running process. A fix of 13 lines of code plus 16 regression tests corrects all of them, keeps PyTorch's dynamo tests passing, and costs about 50 ns of guard evaluation when a descriptor is an input.
+- The cause is two code paths that skip the guard on the premise that descriptor identity is unstable. We measured it stable for all 5,915 descriptors in a running process. A fix of about 25 lines, following the guard PyTorch already uses for method descriptors and compatible with its guard serialization, corrects all of them, with 23 new tests. It keeps PyTorch's dynamo tests passing and costs at most a few tens of nanoseconds of guard evaluation when a descriptor is an input.
 
 ## What is here
 
@@ -20,13 +20,23 @@ TorchDynamo caches compiled graphs per code object and uses *guards* to decide w
 | `bench/` | guard overhead benchmark |
 | `upstream/` | the patch against PyTorch main, and drafts of the issue, comment and PR (none posted) |
 | `results/` | every measurement the report cites |
-| `docs/` | research log (every claim with command and environment), AI log, original proposal, course rules, session-1 handoff |
+| `docs/` | `PROJECT_LOG.md` (session-by-session record of the work, every result with its command and files, and AI use), course rules |
 | `research/` | session-1 probes (unchanged) and the rejected design-2 prototype |
-| `scripts/` | build the environments, regenerate results |
+| `scripts/` | `quickstart.sh` (one-install demo), `setup_envs.sh` (all four environments), `reproduce.sh` (regenerate `results/`) |
 
-## Quick start
+## For Prof. Bratus: quick demo
 
-Needs [uv](https://docs.astral.sh/uv/) and about 2 GB for four PyTorch environments.
+One command, one PyTorch install: about 150 to 250 MB to download and a few minutes to run. It installs the PyTorch nightly we measured, shows the wrong answers, applies our patch to that same install, shows them fixed, and runs our test suite. Needs [uv](https://docs.astral.sh/uv/) and git; works on macOS and Linux with Python 3.13.
+
+```bash
+scripts/quickstart.sh
+```
+
+Remove it afterwards with `scripts/quickstart.sh --clean`.
+
+## Full setup
+
+Needs [uv](https://docs.astral.sh/uv/) and about 2.5 GB for four PyTorch environments.
 
 ```bash
 scripts/setup_envs.sh
@@ -84,4 +94,4 @@ Verdicts: **STALE** (wrong result: a missing guard), ERROR, VACUOUS (the pair ca
 
 ## AI use
 
-AI-aided, as proposed. Session 1 used Claude Fable 5.2 (research), session 2 used Claude Opus 5.5 in Claude Code (engineering and writing). Every AI-written file carries a header saying so; `docs/AI_LOG.md` records what the model got right and wrong in each session.
+AI-aided, as proposed. Session 1 (Nov 29) used Claude Fable 5.2 (research); sessions 2 to 6 (Nov 30) used Claude Opus 5.5 in Claude Code (engineering and writing). Every AI-written file carries a header saying so; `docs/PROJECT_LOG.md` records what the model got right and wrong in each session.

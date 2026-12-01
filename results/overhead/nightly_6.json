@@ -13,25 +13,25 @@
  "rows": [
   {
    "workload": "descriptor_arg",
-   "guard_check_ns": 242.9125,
-   "compiled_call_ns": 3585.8125,
-   "eager_call_ns": 1213.66665,
+   "guard_check_ns": 287.16875,
+   "compiled_call_ns": 3727.79165,
+   "eager_call_ns": 1374.06665,
    "guard_lines": 13,
    "id_match_guards": 0
   },
   {
    "workload": "member_get",
-   "guard_check_ns": 280.2708,
-   "compiled_call_ns": 3779.3667,
-   "eager_call_ns": 1171.8375,
+   "guard_check_ns": 325.08335,
+   "compiled_call_ns": 3761.4375,
+   "eager_call_ns": 1360.075,
    "guard_lines": 18,
    "id_match_guards": 0
   },
   {
    "workload": "mlp_control",
-   "guard_check_ns": 1273.05835,
-   "compiled_call_ns": 16365.4792,
-   "eager_call_ns": 15156.4208,
+   "guard_check_ns": 1322.39795,
+   "compiled_call_ns": 17216.23955,
+   "eager_call_ns": 15707.4896,
    "guard_lines": 169,
    "id_match_guards": 11
   }

@@ -30,10 +30,16 @@ done
 
 SITE=lib/python$PY/site-packages
 PATCH="$PWD/upstream/0001-dynamo-guard-getset-member-wrapper-descriptors.patch"
-if (cd ".venv-patched/$SITE" && git apply --include='torch/*' --reverse --check "$PATCH" 2>/dev/null); then
+# git apply inside this repository would resolve the patch's paths against the
+# repository root and silently skip them; the ceiling stops it finding the repo.
+patch_torch() {
+  (cd ".venv-patched/$SITE" && GIT_CEILING_DIRECTORIES="$(cd .. && pwd)" git apply --include='torch/*' "$@" "$PATCH")
+}
+if patch_torch --reverse --check 2>/dev/null; then
   echo "fix already applied to .venv-patched"
 else
-  (cd ".venv-patched/$SITE" && git apply --include='torch/*' "$PATCH")
+  patch_torch
+  patch_torch --reverse --check  # fails loudly if the fix did not land
 fi
 if grep -q "_guard_identity" ".venv-design2/$SITE/torch/_dynamo/variables/descriptors.py"; then
   echo "design 2 already applied to .venv-design2"

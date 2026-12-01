@@ -62,7 +62,8 @@ def test_stale_getset_tracks_environment(channel):
     obs = check(CASES_BY_ID["getset_descriptor.name.Tensor"], channel)
     if ENV["guards_getset_member_descriptors"]:
         assert obs.verdict is Verdict.RECOMPILED
-        assert any(g.startswith("ID_MATCH") for g in obs.value_guards), obs.value_guards
+        # an identity guard: BUILTIN_MATCH (the upstream fix) or ID_MATCH
+        assert any(g.startswith(("BUILTIN_MATCH", "ID_MATCH")) for g in obs.value_guards), obs.value_guards
     else:
         assert obs.verdict is Verdict.STALE
         assert obs.decision == "reuse"
